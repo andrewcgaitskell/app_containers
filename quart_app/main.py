@@ -7,8 +7,6 @@ from quart import Quart, jsonify
 from aiomqtt import Client
 
 # Register blueprint import (must be after other imports)
-from blueprints.hass import hass_bp
-
 from blueprints.temperature_plot import bp as temperature_bp
 
 from blueprints.presence_plot import bp as presence_bp
@@ -25,8 +23,6 @@ logging.basicConfig(
 
 app = Quart(__name__,template_folder="templates")
 
-# Register the Home Assistant blueprint
-app.register_blueprint(hass_bp)
 app.register_blueprint(temperature_bp)
 app.register_blueprint(presence_bp)
 app.register_blueprint(home_bp)
@@ -154,7 +150,6 @@ async def status():
     return jsonify({"status": "MQTT listener running"})
 
 if __name__ == "__main__":
-    # No HASS_TOKEN check here; blueprint will raise a helpful error if missing when called.
     # QUART_HOST=0.0.0.0 (set in compose) opens the charts to the LAN.
     app.run(host=os.environ.get("QUART_HOST", "127.0.0.1"), port=5000)
 

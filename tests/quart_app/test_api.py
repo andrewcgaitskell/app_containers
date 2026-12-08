@@ -208,10 +208,19 @@ async def test_api_is_read_only(client, pool, path):
     assert resp.status_code == 405
 
 
-async def test_light_api_stays_pi_only(client):
-    resp = await client.get("/api/light/light.kitchen/get_state", scope_base=LAN)
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("POST", "/api/light/light.kitchen/set"),
+        ("POST", "/api/light/light.kitchen/toggle"),
+        ("GET", "/api/light/light.kitchen/get_state"),
+        ("GET", "/ui/light/light.kitchen"),
+    ],
+)
+async def test_old_home_assistant_light_routes_are_gone(client, method, path):
+    resp = await client.open(path, method=method)
 
-    assert resp.status_code == 403
+    assert resp.status_code == 404
 
 
 # ------------------------------------------------------------------- thin()

@@ -136,10 +136,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      HASS_TOKEN: ${HASS_TOKEN}
-      HASS_URL: ${HASS_URL}
       MQTT_TOPIC: "#"  # subscribe to all topics
-      QUART_HOST: 0.0.0.0  # charts on the LAN; light API stays Pi-only
+      QUART_HOST: 0.0.0.0  # all pages on the LAN, no login
     volumes:
       - /opt/data/app_containers/quart_app:/app
     network_mode: host

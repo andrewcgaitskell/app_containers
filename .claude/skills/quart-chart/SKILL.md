@@ -38,11 +38,10 @@ description: Add or change a chart page in quart_app (temperature or other senso
 
 ## Access
 - The app listens on the LAN (`QUART_HOST=0.0.0.0` in compose) with no
-  login. Chart pages must stay read-only.
-- Anything that changes state (e.g. `/api/light/...` in `hass.py`) must be
-  Pi-only: put it in `hass_bp` or use the same `before_request` check
-  (`request.remote_addr` in `LOCAL_ADDRS`), and test a LAN client gets 403
-  (`scope_base={"client": ("192.168.1.50", 50000)}`).
+  login, by choice. Chart pages must stay read-only.
+- Pages that change state (e.g. the planned `/xmaslights`, issue #4) are
+  also open to the LAN without login; put them in their own blueprint,
+  use POST for actions, and don't add Pi-only checks.
 
 ## Adding a chart
 1. Prefer a new route that reuses an existing helper and template over a

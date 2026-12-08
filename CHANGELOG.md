@@ -128,6 +128,14 @@ History before November 2026 is in `git log`.
   file is now installed only in `/etc/cron.d/`. Takes effect on rebuild.
 
 ### Removed
+- Home Assistant light API in `quart_app` (issue #4, stage 1):
+  `blueprints/hass.py` (`/api/light/<entity_id>/set`, `/toggle`,
+  `/get_state` and `/ui/light/<entity_id>`) and its tests deleted, and
+  `HASS_URL`/`HASS_TOKEN` removed from the `quart_app` service in
+  `compose/ha_compose.yml`. The routes now return 404. Lights will be
+  controlled from the new `/xmaslights` page instead. All quart_app pages
+  are open to the LAN without login, by choice. Takes effect after
+  `docker compose up -d quart_app` (recreate, to drop the variables).
 - Unused database connection pool in the Postgres backup app:
   `postgres/quart/db.py` deleted, and the startup/shutdown hooks that
   opened 5–20 idle connections removed from `app.py`. Backups only ever

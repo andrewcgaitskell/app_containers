@@ -2,8 +2,7 @@
 
 The Tab5 has no MQTT or Postgres access, so it reads the same data as the
 charts over HTTP. Like the charts, these routes are open to the LAN. They
-only read: no writes, no light control (the light routes in hass.py are a
-separate blueprint and stay Pi-only).
+only read: no writes and no light control.
 
 GET /api/sensors
     {"sensors": [{"name", "source", "value", "target", "seen", "history"}]}
