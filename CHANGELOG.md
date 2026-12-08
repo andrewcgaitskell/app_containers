@@ -6,6 +6,11 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- `notes/xmaslights/ddp_proof.py` (issue #4, stage 0): standalone,
+  standard-library script that streams DDP frames to the WLED tree
+  controller to check colour order, pixel count and string joins, then
+  runs a chase. `--dry-run` prints packet headers without sending. No app
+  or container changes.
 - Read-only JSON temperature API in `quart_app/blueprints/api.py` for the
   M5Stack Tab5 display (issue #2), open to the LAN like the charts:
   `GET /api/sensors` (latest reading per sensor, same rows as the landing
