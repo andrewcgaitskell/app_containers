@@ -11,6 +11,12 @@ History before November 2026 is in `git log`.
   controller to check colour order, pixel count and string joins, then
   runs a chase. `--dry-run` prints packet headers without sending. No app
   or container changes.
+- `notes/xmaslights/govee_proof.py` (issue #4, stage 0b): standalone,
+  standard-library script for the Govee H702A string over LAN UDP: whole-
+  string colours (documented `colorwc`), per-bulb colour order and
+  direction check and a bulb bounce at decreasing delays (undocumented
+  `ptReal`), plus an optional `devStatus` query. `--dry-run` prints the
+  messages and packets without sending.
 - Read-only JSON temperature API in `quart_app/blueprints/api.py` for the
   M5Stack Tab5 display (issue #2), open to the LAN like the charts:
   `GET /api/sensors` (latest reading per sensor, same rows as the landing
