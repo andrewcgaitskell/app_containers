@@ -34,9 +34,12 @@ History before November 2026 is in `git log`.
   a blackout, caps a pattern's fps at the device's, and records a failing
   device's error without affecting the other. Shutdown stops the players
   without a blackout. The app starts normally with no hosts set or no
-  database. Takes effect after `docker compose up -d quart_app` with
-  `WLED_HOST`/`GOVEE_HOST` in `compose/.env`. Tests in
-  `tests/quart_app/test_xmaslights_app.py`.
+  database. The status JSON includes each device's `frames` count, which
+  climbs while a pattern plays (a quick check that the app is sending).
+  The `warm-white` starter is `[255, 180, 110]`; the first value,
+  `[255, 140, 40]`, looked like WLED's default orange. Takes effect after
+  `docker compose up -d quart_app` with `WLED_HOST`/`GOVEE_HOST` in
+  `compose/.env`. Tests in `tests/quart_app/test_xmaslights_app.py`.
 - Pattern storage `quart_app/xmaslights/store.py` (issue #4, stage 3):
   patterns and each device's active pattern are rows in the existing
   `data.mqtt_messages` table (no new tables), on topics
@@ -146,6 +149,23 @@ History before November 2026 is in `git log`.
   Docker test runner now mounts `backup/` (re-run its `install` line).
 
 ### Changed
+- Issue #4 (Christmas lights) scope, as decided: the Docker stack is
+  unchanged (everything runs in `quart_app`; only environment variables
+  added); patterns, active selections and layouts live in the existing
+  `data.mqtt_messages` table, with no new tables; no MQTT control; all
+  `quart_app` pages are open to the home Wi-Fi without login. Hardware
+  results from stages 0/0b: DDP to the WLED tree at 30 fps works; Govee
+  per-bulb `ptReal` works, smooth at 10 fps (20 messages/s) and not at
+  15 fps, hence `GOVEE_FPS=10` and `GOVEE_MAX_MSGS_PER_SEC=20`. Stage 6
+  (WLED built-in effects via its JSON API) was dropped.
+- `AGENTS.md`: new Environment section (Mac with VS Code connected to the
+  Pi, login as `pi5ha`, containers run as root via `sudo su`, agent runs
+  as `claude`; the agent's `gh` has a read-only fine-grained token for
+  reading issues/PRs and `git fetch`; GitHub writes and root-only output
+  are handed to the operator via the scratchpad), and a note that all
+  `quart_app` pages are LAN-open without login by choice. The quart-chart
+  skill's access rule now says the same instead of "state-changing routes
+  must be Pi-only".
 - `quart_app` chart code shared with the new JSON API, no change to the
   pages: the history query is now `HISTORY_SQL` and point thinning is
   `thin()` in `blueprints/temperature_plot.py`; the landing-page query is
