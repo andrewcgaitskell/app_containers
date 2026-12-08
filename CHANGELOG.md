@@ -6,6 +6,20 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- Light library `quart_app/xmaslights/` (issue #4, stage 2), standard
+  library only: DDP packets and sender for the WLED tree (`ddp.py`), Govee
+  ptReal packets and a sender that sends only changed bulbs grouped by
+  colour and holds off the next frame to stay under a message limit
+  (`govee.py`; 20 messages/s, so a chase keeps 10 fps and a rainbow
+  slows to 1-2 fps), pure pattern functions `solid`, `chase`, `rainbow`,
+  `twinkle` (`patterns.py`), device settings from environment variables
+  (`config.py`) and a monotonic-clock frame loop (`player.py`). Not wired
+  into the app yet (stage 4). New optional variables on the `quart_app`
+  service, documented in `compose/env_example`: `WLED_HOST`,
+  `WLED_DDP_PORT`, `WLED_PIXEL_COUNT`, `WLED_FPS`, `GOVEE_HOST`,
+  `GOVEE_PORT`, `GOVEE_BULB_COUNT`, `GOVEE_FPS`,
+  `GOVEE_MAX_MSGS_PER_SEC`. Tests in
+  `tests/quart_app/test_xmaslights.py`.
 - `notes/xmaslights/ddp_proof.py` (issue #4, stage 0): standalone,
   standard-library script that streams DDP frames to the WLED tree
   controller to check colour order, pixel count and string joins, then

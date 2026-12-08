@@ -138,6 +138,16 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       MQTT_TOPIC: "#"  # subscribe to all topics
       QUART_HOST: 0.0.0.0  # all pages on the LAN, no login
+      # Christmas lights (issue #4). Set the hosts in .env; blank = default
+      WLED_HOST: ${WLED_HOST:-}
+      WLED_DDP_PORT: ${WLED_DDP_PORT:-}
+      WLED_PIXEL_COUNT: ${WLED_PIXEL_COUNT:-}
+      WLED_FPS: ${WLED_FPS:-}
+      GOVEE_HOST: ${GOVEE_HOST:-}
+      GOVEE_PORT: ${GOVEE_PORT:-}
+      GOVEE_BULB_COUNT: ${GOVEE_BULB_COUNT:-}
+      GOVEE_FPS: ${GOVEE_FPS:-}
+      GOVEE_MAX_MSGS_PER_SEC: ${GOVEE_MAX_MSGS_PER_SEC:-}
     volumes:
       - /opt/data/app_containers/quart_app:/app
     network_mode: host

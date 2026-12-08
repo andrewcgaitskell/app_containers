@@ -6,3 +6,18 @@ ESPHOME_PASSWORD=hauser
 POSTGRES_USER=hauser
 POSTGRES_PASSWORD=hauser
 POSTGRES_DB=data
+
+# Christmas lights (issue #4). IP addresses, not mDNS names; give both
+# devices DHCP reservations. Leave a host blank to disable that device.
+WLED_HOST=192.168.1.x
+GOVEE_HOST=192.168.1.y
+# Optional, defaults shown:
+# WLED_DDP_PORT=4048
+# WLED_PIXEL_COUNT=200
+# WLED_FPS=30
+# GOVEE_PORT=4003
+# GOVEE_BULB_COUNT=15
+# GOVEE_FPS=10
+# Govee copes with about 20 messages/s; effects that change many bulbs
+# at once (rainbow) slow down to stay under it. 0 = no limit.
+# GOVEE_MAX_MSGS_PER_SEC=20
