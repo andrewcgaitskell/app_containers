@@ -6,6 +6,16 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- Pattern storage `quart_app/xmaslights/store.py` (issue #4, stage 3):
+  patterns and each device's active pattern are rows in the existing
+  `data.mqtt_messages` table (no new tables), on topics
+  `xmaslights/pattern/<name>` and `xmaslights/active/<device>` (`tree`,
+  `govee`). Rows are append-only, the newest per topic wins, and
+  `{"deleted": true}` removes a pattern. Shared validation (name
+  `a-z0-9-`, known type, params as JSON up to 4 KB, optional fps 1-60);
+  rows read back that don't validate are ignored. Five starter patterns
+  are seeded only if no pattern rows exist. Not wired into the app yet
+  (stage 4). Tests in `tests/quart_app/test_xmaslights_store.py`.
 - Light library `quart_app/xmaslights/` (issue #4, stage 2), standard
   library only: DDP packets and sender for the WLED tree (`ddp.py`), Govee
   ptReal packets and a sender that sends only changed bulbs grouped by
