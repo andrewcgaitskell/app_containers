@@ -13,6 +13,8 @@ POST /xmaslights/api/blackout             device (all lights off: plays the
                                           built-in blackout pattern)
 POST /xmaslights/api/patterns             definition (pattern JSON): create or replace
 POST /xmaslights/api/patterns/<name>/delete
+POST /xmaslights/api/layout               device, layout (layout JSON, see
+                                          xmaslights/layout.py); {"runs": []} clears
 """
 import json
 import logging
@@ -21,6 +23,7 @@ from quart import Blueprint, current_app, jsonify, redirect, render_template, re
 
 from blueprints.temperature_plot import get_pool
 from xmaslights import store
+from xmaslights.layout import covered
 from xmaslights.manager import LightManager
 
 bp = Blueprint("xmaslights", __name__)
@@ -44,8 +47,15 @@ async def _page(error=None, status=200):
     devices = []
     for name in store.DEVICES:
         label, kind, env = DEVICE_LABELS[name]
-        devices.append({"name": name, "label": label, "kind": kind, "env": env,
-                        "status": state.get(name)})
+        entry = {"name": name, "label": label, "kind": kind, "env": env,
+                 "status": state.get(name)}
+        if name in lights.devices:
+            count = lights.devices[name].config.count
+            layout = state[name]["layout"]
+            entry["count"] = count
+            entry["covered"] = covered(layout) if layout else None
+            entry["layout_json"] = json.dumps(layout or example_layout(count), indent=2)
+        devices.append(entry)
     for pattern in patterns:
         pattern["json"] = json.dumps(pattern, indent=2)
         pattern["active_on"] = [d for d, s in state.items() if s["pattern"] == pattern["name"]]
@@ -53,6 +63,16 @@ async def _page(error=None, status=200):
     body = await render_template("xmaslights.html", devices=devices, patterns=patterns,
                                  error=error, example=example)
     return body, status
+
+
+def example_layout(count, runs=4):
+    """A starting point to edit: `runs` zig-zag runs a quarter of the way
+    round the tree from each other, sharing out `count` pixels."""
+    sizes = [count // runs + (1 if i < count % runs else 0) for i in range(runs)]
+    return {"runs": [
+        {"pixels": size, "angle": 360 * i // runs, "up": i % 2 == 0}
+        for i, size in enumerate(sizes) if size
+    ]}
 
 
 def _back():
@@ -151,4 +171,20 @@ async def delete(name):
         if state["pattern"] == name:
             await lights.stop(device)
     logging.info("xmaslights: deleted pattern %s", name)
+    return _back()
+
+
+@bp.route("/xmaslights/api/layout", methods=["POST"])
+async def layout():
+    form = await request.form
+    try:
+        device = await _device_from_form(form)
+        try:
+            definition = json.loads(form.get("layout", ""))
+        except ValueError as e:
+            raise store.PatternError(f"layout isn't valid JSON: {e}") from None
+        saved = await store.save_layout(await get_pool(), device, definition)
+    except store.PatternError as e:
+        return await _page(error=str(e), status=400)
+    await manager().set_layout(device, saved if saved["runs"] else None)
     return _back()

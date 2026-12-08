@@ -4,6 +4,7 @@ table (issue #4: no new tables). Rows are written by the app, not MQTT:
   topic                          payload (JSONB)
   xmaslights/pattern/<name>      pattern definition, or {"deleted": true}
   xmaslights/active/<device>     {"pattern": "<name>"} or {"pattern": null}
+  xmaslights/layout/<device>     layout (see layout.py); {"runs": []} = none
 
 "blackout" is a built-in pattern (BLACKOUT), not stored: it streams black
 at 2 fps, because WLED goes back to its own effect a few seconds after DDP
@@ -21,10 +22,12 @@ import json
 import math
 import re
 
+from xmaslights.layout import LayoutError, validate_layout
 from xmaslights.patterns import PATTERNS
 
 PATTERN_PREFIX = "xmaslights/pattern/"
 ACTIVE_PREFIX = "xmaslights/active/"
+LAYOUT_PREFIX = "xmaslights/layout/"
 DEVICES = ("tree", "govee")
 
 NAME_RE = re.compile(r"^[a-z0-9-]{1,40}$")
@@ -57,6 +60,13 @@ SEED_PATTERNS = [
     {"name": "rainbow", "type": "rainbow", "params": {"speed": 0.2, "spread": 1}},
     {"name": "twinkle", "type": "twinkle",
      "params": {"colour": [255, 255, 255], "background": [10, 5, 0], "density": 0.15}},
+    {"name": "ruler", "type": "ruler", "params": {"mode": "index"}},
+    {"name": "ruler-runs", "type": "ruler", "params": {"mode": "runs"}},
+    {"name": "rising-gold", "type": "rise",
+     "params": {"colour": [255, 170, 30], "width": 0.25, "speed": 0.2}},
+    {"name": "sweep-red", "type": "sweep",
+     "params": {"colour": [255, 0, 0], "background": [0, 30, 0], "width": 90, "speed": 60}},
+    {"name": "rainbow-up", "type": "rainbow", "params": {"axis": "height", "speed": 0.3}},
 ]
 
 
@@ -201,12 +211,41 @@ async def get_active(pool) -> dict:
     return active
 
 
+async def save_layout(pool, device, layout) -> dict:
+    """Save a device's layout ({"runs": []} clears it). Returns it, cleaned.
+    Raises PatternError for an unknown device or invalid layout."""
+    _check_device(device)
+    try:
+        clean = validate_layout(layout)
+    except LayoutError as e:
+        raise PatternError(str(e)) from None
+    await _insert(pool, LAYOUT_PREFIX + device, clean)
+    return clean
+
+
+async def get_layouts(pool) -> dict:
+    """{device: layout or None} for every device. Empty or invalid layouts
+    read as None."""
+    saved = await _latest(pool, LAYOUT_PREFIX)
+    layouts = {}
+    for device in DEVICES:
+        try:
+            layout = validate_layout(saved.get(device))
+        except LayoutError:
+            layout = None
+        layouts[device] = layout if layout and layout["runs"] else None
+    return layouts
+
+
 async def seed_patterns(pool) -> int:
-    """Insert the starter patterns if no pattern rows exist at all (deleted
-    ones count, so deleting every pattern doesn't bring the seeds back).
-    Returns how many were inserted."""
-    if await _latest(pool, PATTERN_PREFIX):
-        return 0
+    """Insert each starter pattern whose name has never been used: no row
+    at all, deleted or not. New starters added to the code arrive on the
+    next start; ones you deleted or edited are left alone. Returns how
+    many were inserted."""
+    existing = await _latest(pool, PATTERN_PREFIX)
+    added = 0
     for pattern in SEED_PATTERNS:
-        await save_pattern(pool, pattern)
-    return len(SEED_PATTERNS)
+        if pattern["name"] not in existing:
+            await save_pattern(pool, pattern)
+            added += 1
+    return added

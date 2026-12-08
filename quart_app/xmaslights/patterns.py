@@ -1,17 +1,34 @@
-"""Pattern functions: (t, n_pixels, params) -> RGB bytes (3 per pixel).
+"""Pattern functions: (t, n_pixels, params, positions) -> RGB bytes.
 
 Pure functions of time t (seconds since the pattern started), so they can
 be tested without hardware and drive any device. Missing or bad params
-fall back to defaults; colours are clamped to 0-255.
+fall back to defaults; colours are clamped to 0-255. Frames are 3 bytes
+(R, G, B) per pixel.
+
+positions is layout.positions(): (height 0-1, angle 0-360, run) per pixel,
+or None for a pixel the layout doesn't place. Patterns that don't use it
+ignore it; with no layout it treats the chain as one run going up.
 
   solid    colour
   chase    colour, length (pixels), speed (pixels/s), background
-  rainbow  speed (cycles/s), spread (rainbows along the chain)
+  rainbow  speed (cycles/s), spread (rainbows along the axis),
+           axis ("chain", "height" or "angle")
   twinkle  colour, background, density (0-1, share lit at once),
            speed (twinkles/s per pixel, on average)
+  rise     colour, background, width (share of the tree's height),
+           speed (tree heights/s; negative falls)
+  sweep    colour, background, width (degrees), speed (degrees/s;
+           negative turns the other way)
+  ruler    measuring aid. mode "index" (default): the first pixel red,
+           the 10th, 20th, 30th... white, the 5th, 15th... dim white,
+           the rest off, so you can count along the chain. mode "runs": each run's bottom
+           pixel green, top pixel red, the rest of the run dim, so you
+           can check a layout.
 """
 import colorsys
 import math
+
+from xmaslights.layout import positions as layout_positions
 
 BLACK = (0, 0, 0)
 WARM = (255, 140, 40)
@@ -53,11 +70,11 @@ def _hash01(i: int, salt: int) -> float:
     return x / 0x100000000
 
 
-def solid(t, n, params):
+def solid(t, n, params, positions=None):
     return _frame([_colour(params, "colour", WARM)] * n)
 
 
-def chase(t, n, params):
+def chase(t, n, params, positions=None):
     colour = _colour(params, "colour", WARM)
     background = _colour(params, "background", BLACK)
     length = int(_number(params, "length", 8, 1, max(n, 1)))
@@ -73,18 +90,29 @@ def chase(t, n, params):
     return _frame(pixels)
 
 
-def rainbow(t, n, params):
+def _axis_value(axis, i, n, place):
+    """0-1 along the chosen axis; unplaced pixels fall back to the chain."""
+    if place is not None and axis == "height":
+        return place[0]
+    if place is not None and axis == "angle":
+        return place[1] / 360
+    return i / max(n, 1)
+
+
+def rainbow(t, n, params, positions=None):
     speed = _number(params, "speed", 0.2, -10, 10)
     spread = _number(params, "spread", 1, 0, 50)
+    axis = params.get("axis", "chain")
+    places = _places(positions, n)
     pixels = []
     for i in range(n):
-        hue = (t * speed + spread * i / max(n, 1)) % 1.0
+        hue = (t * speed + spread * _axis_value(axis, i, n, places[i])) % 1.0
         r, g, b = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
         pixels.append((int(r * 255), int(g * 255), int(b * 255)))
     return _frame(pixels)
 
 
-def twinkle(t, n, params):
+def twinkle(t, n, params, positions=None):
     colour = _colour(params, "colour", (255, 255, 255))
     background = _colour(params, "background", BLACK)
     density = _number(params, "density", 0.1, 0, 1)
@@ -104,18 +132,102 @@ def twinkle(t, n, params):
     return _frame(pixels)
 
 
+def _places(positions, n):
+    """positions, or the no-layout default, padded/cut to n pixels."""
+    if positions is None:
+        positions = layout_positions(None, n)
+    return (list(positions) + [None] * n)[:n]
+
+
+def _band(distance, width):
+    """1 at the band's centre, fading to 0 at width/2 either side."""
+    half = width / 2
+    return max(0.0, 1 - abs(distance) / half) if half > 0 else 0.0
+
+
+def rise(t, n, params, positions=None):
+    colour = _colour(params, "colour", WARM)
+    background = _colour(params, "background", BLACK)
+    width = _number(params, "width", 0.2, 0.01, 2)
+    speed = _number(params, "speed", 0.25, -10, 10)
+    # The band's centre runs from below the base to above the top, then
+    # starts again, so it enters and leaves the tree smoothly.
+    span = 1 + width
+    centre = (t * speed) % span - width / 2
+    pixels = []
+    for place in _places(positions, n):
+        if place is None:
+            pixels.append(background)
+            continue
+        pixels.append(_blend(background, colour, _band(place[0] - centre, width)))
+    return _frame(pixels)
+
+
+def sweep(t, n, params, positions=None):
+    colour = _colour(params, "colour", WARM)
+    background = _colour(params, "background", BLACK)
+    width = _number(params, "width", 60, 1, 360)
+    speed = _number(params, "speed", 90, -3600, 3600)
+    centre = (t * speed) % 360
+    pixels = []
+    for place in _places(positions, n):
+        if place is None:
+            pixels.append(background)
+            continue
+        distance = (place[1] - centre + 180) % 360 - 180  # shortest way round
+        pixels.append(_blend(background, colour, _band(distance, width)))
+    return _frame(pixels)
+
+
+DIM = (40, 40, 40)
+RED, GREEN, WHITE = (255, 0, 0), (0, 255, 0), (255, 255, 255)
+
+
+def ruler(t, n, params, positions=None):
+    if params.get("mode") == "runs":
+        places = _places(positions, n)
+        ends = {}
+        for i, place in enumerate(places):
+            if place is not None:
+                low, high = ends.get(place[2], (i, i))
+                if place[0] < places[low][0]:
+                    low = i
+                if place[0] > places[high][0]:
+                    high = i
+                ends[place[2]] = (low, high)
+        pixels = [DIM if place is not None else BLACK for place in places]
+        for low, high in ends.values():
+            pixels[low] = GREEN
+            pixels[high] = RED
+        return _frame(pixels)
+    pixels = []
+    for number in range(1, n + 1):  # counted from 1, as you'd count them
+        if number == 1:
+            pixels.append(RED)
+        elif number % 10 == 0:
+            pixels.append(WHITE)
+        elif number % 5 == 0:
+            pixels.append(DIM)
+        else:
+            pixels.append(BLACK)
+    return _frame(pixels)
+
+
 PATTERNS = {
     "solid": solid,
     "chase": chase,
     "rainbow": rainbow,
     "twinkle": twinkle,
+    "rise": rise,
+    "sweep": sweep,
+    "ruler": ruler,
 }
 
 
-def render(definition: dict, t: float, n: int) -> bytes:
+def render(definition: dict, t: float, n: int, positions=None) -> bytes:
     """One frame of a pattern definition ({"type": ..., "params": {...}})."""
     function = PATTERNS[definition["type"]]
     params = definition.get("params") or {}
     if not isinstance(params, dict):
         params = {}
-    return function(t, n, params)
+    return function(t, n, params, positions)

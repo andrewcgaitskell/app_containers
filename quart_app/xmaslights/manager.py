@@ -10,6 +10,7 @@ import asyncio
 import logging
 
 from xmaslights import store
+from xmaslights.layout import positions as layout_positions
 from xmaslights.patterns import render
 from xmaslights.player import open_sender, play
 
@@ -27,6 +28,7 @@ class Device:
         self.stop_event = None
         self.error = None
         self.frames = 0  # frames rendered since the app started
+        self.layout = None  # layout.py layout, or None
         self.lock = asyncio.Lock()
 
 
@@ -37,16 +39,18 @@ class LightManager:
         self.opener = opener
 
     async def start(self, pool=None):
-        """Open each device and resume its active pattern from the store.
-        Never raises: a device or database that fails is logged, and that
-        device starts stopped."""
-        active = {}
+        """Open each device and resume its layout and active pattern from
+        the store. Never raises: a device or database that fails is logged,
+        and that device starts stopped."""
+        active, layouts = {}, {}
         if pool is not None and self.devices:
             try:
+                layouts = await store.get_layouts(pool)
                 active = await store.get_active(pool)
             except Exception:
                 log.exception("xmaslights: couldn't read patterns; starting stopped")
         for device in self.devices.values():
+            device.layout = layouts.get(device.name)
             try:
                 device.sender, device.transport = await self.opener(device.config)
             except Exception as e:
@@ -72,14 +76,24 @@ class LightManager:
             device.error = None
             fps = min(definition.get("fps") or device.config.fps, device.config.fps)
             count = device.config.count
+            places = layout_positions(device.layout, count)
             device.stop_event = asyncio.Event()
+
             def make_frame(t):
                 device.frames += 1
-                return render(definition, t, count)
+                return render(definition, t, count, places)
 
             device.task = asyncio.create_task(
                 self._run(device, make_frame, fps, device.stop_event)
             )
+
+    async def set_layout(self, name, layout):
+        """Use `layout` (or None) for device `name`; a playing pattern
+        restarts with it straight away."""
+        device = self.devices[name]
+        device.layout = layout
+        if device.pattern is not None and device.task is not None:
+            await self.activate(name, device.pattern)
 
     async def stop(self, name):
         """Stop sending to device `name`: WLED returns to its own effect
@@ -103,7 +117,8 @@ class LightManager:
 
     def status(self) -> dict:
         """{device: {"host", "pattern" (name or None), "running", "error",
-        "frames" (rendered since start; should climb while running)}}"""
+        "frames" (rendered since start; should climb while running),
+        "layout" (or None)}}"""
         return {
             name: {
                 "host": device.config.host,
@@ -111,6 +126,7 @@ class LightManager:
                 "running": device.task is not None and not device.task.done(),
                 "error": device.error,
                 "frames": device.frames,
+                "layout": device.layout,
             }
             for name, device in self.devices.items()
         }

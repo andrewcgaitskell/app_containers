@@ -249,3 +249,17 @@ async def test_stored_rows_cannot_override_blackout(table):
     await store.set_active(table, "tree", "blackout")
 
     assert (await store.get_active(table))["tree"] == store.BLACKOUT
+
+
+async def test_seed_adds_new_starters_but_leaves_existing_and_deleted_ones(table):
+    edited = {"name": "warm-white", "type": "solid", "params": {"colour": [1, 2, 3]}}
+    await store.save_pattern(table, edited)
+    await store.save_pattern(table, {"name": "rainbow", "type": "rainbow"})
+    await store.delete_pattern(table, "rainbow")
+
+    added = await store.seed_patterns(table)
+
+    names = {p["name"] for p in await store.list_patterns(table)}
+    assert added == len(store.SEED_PATTERNS) - 2
+    assert "rainbow" not in names
+    assert await store.get_pattern(table, "warm-white") == edited

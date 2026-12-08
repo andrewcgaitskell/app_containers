@@ -176,7 +176,9 @@ async def test_stop_halts_without_blackout(lights):
     assert sender.stopped == [False]
     status = manager.status()["tree"]
     assert status.pop("frames") > 0
-    assert status == {"host": "192.0.2.37", "pattern": None, "running": False, "error": None}
+    assert status == {
+        "host": "192.0.2.37", "pattern": None, "running": False, "error": None, "layout": None,
+    }
 
 
 async def test_blackout_keeps_streaming_black_at_2_fps(lights, monkeypatch):
@@ -412,7 +414,7 @@ async def test_status_json(client, site):
     data = await resp.get_json()
 
     assert data["devices"]["tree"]["host"] == "192.0.2.37"
-    # a pattern existed before startup, so no starter patterns were added
+    # seeding is main.start_xmaslights' job, so only the saved pattern
     assert [p["name"] for p in data["patterns"]] == ["warm-chase"]
 
 

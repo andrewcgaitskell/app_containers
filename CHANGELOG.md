@@ -6,6 +6,19 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- Tree geometry (issue #4, stage 5): `quart_app/xmaslights/layout.py`
+  places each pixel at a height (0-1) and angle round the tree from a
+  layout of vertical zig-zag runs (pixels, angle, up, optional low/high),
+  stored per device under `xmaslights/layout/<device>` in
+  `data.mqtt_messages` and edited on the `/xmaslights` page
+  (`POST /xmaslights/api/layout`; `{"runs": []}` clears it). New pattern
+  types `rise` (band moving up), `sweep` (band going round) and `ruler`
+  (measuring aid: count markers, or each run's bottom/top pixel), and
+  `rainbow` gains `axis` (`chain`, `height`, `angle`). With no layout the
+  chain is one run going up, so nothing breaks before measuring. New
+  starter patterns: `ruler`, `ruler-runs`, `rising-gold`, `sweep-red`,
+  `rainbow-up`. Changing a layout restarts a playing pattern with it.
+  Tests in `tests/quart_app/test_xmaslights_layout.py`.
 - Christmas lights page `/xmaslights` (issue #4, stage 4), open to the LAN
   without login and linked from the landing page: per device (tree,
   Govee) play a pattern, stop (WLED returns to its own effect) or black
@@ -31,8 +44,9 @@ History before November 2026 is in `git log`.
   `govee`). Rows are append-only, the newest per topic wins, and
   `{"deleted": true}` removes a pattern. Shared validation (name
   `a-z0-9-`, known type, params as JSON up to 4 KB, optional fps 1-60);
-  rows read back that don't validate are ignored. Five starter patterns
-  are seeded only if no pattern rows exist. Not wired into the app yet
+  rows read back that don't validate are ignored. Starter patterns are
+  seeded by name: each one whose name has never been used is added at
+  startup, so deleted or edited ones are left alone. Not wired into the app yet
   (stage 4). Tests in `tests/quart_app/test_xmaslights_store.py`.
 - Light library `quart_app/xmaslights/` (issue #4, stage 2), standard
   library only: DDP packets and sender for the WLED tree (`ddp.py`), Govee

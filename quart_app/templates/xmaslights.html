@@ -134,6 +134,34 @@
     <p class="empty">No patterns yet.</p>
   {% endif %}
 
+  <h2>Layout</h2>
+  <p class="meta">Where each pixel sits, for rise, sweep, ruler (mode "runs") and
+    rainbow (axis "height" or "angle"). List the runs in chain order: pixels in the
+    run, angle round the tree in degrees, and up (true if it starts at the bottom).
+    Play ruler to count pixels, then ruler with "mode": "runs" to check.
+    Save {"runs": []} to clear.</p>
+  <ul>
+    {% for d in devices if d.status %}
+      <li>
+        <div class="row">
+          <span class="name">{{ d.label }}</span>
+          <span class="meta">
+            {% if d.covered is not none %}places {{ d.covered }} of {{ d.count }} pixels
+            {% else %}no layout: the chain runs straight up (example below){% endif %}
+          </span>
+        </div>
+        <details>
+          <summary>Edit layout</summary>
+          <form method="post" action="{{ url_for('xmaslights.layout') }}">
+            <input type="hidden" name="device" value="{{ d.name }}">
+            <textarea name="layout" aria-label="Layout JSON for {{ d.label }}">{{ d.layout_json }}</textarea>
+            <button>Save layout</button>
+          </form>
+        </details>
+      </li>
+    {% endfor %}
+  </ul>
+
   <h2>New pattern</h2>
   <form method="post" action="{{ url_for('xmaslights.save') }}">
     <textarea name="definition" aria-label="New pattern JSON">{{ example }}</textarea>
@@ -141,7 +169,11 @@
   </form>
   <p class="meta">
     Types: solid (colour) · chase (colour, length, speed px/s, background) ·
-    rainbow (speed cycles/s, spread) · twinkle (colour, background, density 0-1, speed).
+    rainbow (speed cycles/s, spread, axis chain/height/angle) ·
+    twinkle (colour, background, density 0-1, speed) ·
+    rise (colour, background, width 0-1 of the height, speed heights/s) ·
+    sweep (colour, background, width degrees, speed degrees/s) ·
+    ruler (mode index/runs).
     Optional "fps" (1-60) is capped by each device's limit. Saving an existing name replaces it.
   </p>
 </main>
