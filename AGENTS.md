@@ -46,6 +46,10 @@ These rules apply to any coding agent working in this repository
 ## Repository layout
 - `quart_app/` – Quart web app (Python 3.11; deps in `requirements.txt`:
   quart, asyncpg, aiohttp, aiomqtt). Blueprints in `quart_app/blueprints/`.
+  All pages, including control pages such as the planned `/xmaslights`
+  (issue #4), are open to anyone on the home Wi-Fi without login, by
+  choice; don't add Pi-only checks or flag this. The old Home Assistant
+  light routes in `hass.py` (Pi-only) are due for removal under issue #4.
 - `health/` – cron-driven health checks (shell + `mqtt-publish.py`).
 - `compose/` – Docker Compose files for the stack (`ha_compose.yml`,
   `robot_compose.yaml`). `compose/env_example` documents required variables.
