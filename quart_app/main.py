@@ -15,6 +15,12 @@ from blueprints.home import bp as home_bp
 
 from blueprints.api import bp as api_bp
 
+from blueprints.xmaslights import bp as xmaslights_bp
+from blueprints.temperature_plot import get_pool
+from xmaslights.config import load_config
+from xmaslights.manager import LightManager
+from xmaslights import store as xmas_store
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,  # Or DEBUG for more verbosity
@@ -27,6 +33,7 @@ app.register_blueprint(temperature_bp)
 app.register_blueprint(presence_bp)
 app.register_blueprint(home_bp)
 app.register_blueprint(api_bp)
+app.register_blueprint(xmaslights_bp)
 
 # DB Connection
 DB_HOST = os.environ.get("POSTGRES_HOST", "localhost")
@@ -132,9 +139,33 @@ async def startup():
     import aiohttp
     app.http_session = aiohttp.ClientSession()
     logging.info("MQTT listener started and HTTP session created.")
+    await start_xmaslights()
+
+
+async def start_xmaslights():
+    """Seed the starter patterns and start the Christmas light players
+    (issue #4). Never stops the app starting: errors are logged and the
+    lights page shows them."""
+    lights = LightManager(load_config())
+    app.config["XMASLIGHTS"] = lights
+    try:
+        pool = await get_pool()
+        seeded = await xmas_store.seed_patterns(pool)
+        logging.info("xmaslights: seeded %d starter patterns", seeded)
+    except Exception:
+        logging.exception("xmaslights: database error; starting with lights stopped")
+        pool = None
+    if not lights.devices:
+        logging.info("xmaslights: no WLED_HOST or GOVEE_HOST set; lights off")
+        return
+    await lights.start(pool)
+    logging.info("xmaslights: started %s", ", ".join(lights.devices))
 
 @app.after_serving
 async def cleanup():
+    lights = app.config.get("XMASLIGHTS")
+    if lights is not None:
+        await lights.close()
     app.mqtt_task.cancel()
     try:
         await app.mqtt_task

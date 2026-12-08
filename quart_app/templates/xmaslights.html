@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas lights</title>
+<style>
+  :root {
+    --bg: #f6f7f5;
+    --fg: #1d2421;
+    --muted: #66706b;
+    --line: #c9422d;
+    --grid: #dfe3e0;
+    --ok: #2f7d4f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161a18;
+      --fg: #e8ece9;
+      --muted: #98a39d;
+      --line: #ff7a5c;
+      --grid: #2a312d;
+      --ok: #6fcf97;
+    }
+  }
+  body {
+    margin: 0;
+    padding: 1.5rem;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 56rem; margin: 0 auto; }
+  h1 { font-size: 1.4rem; font-weight: 600; margin: 0 0 1.25rem; }
+  h2 { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+       color: var(--muted); margin: 1.75rem 0 .5rem; }
+  a { color: inherit; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { border-top: 1px solid var(--grid); padding: .75rem .25rem; }
+  li:last-child { border-bottom: 1px solid var(--grid); }
+  .row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+  .name { flex: 1; font-weight: 500; min-width: 10rem; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .playing { color: var(--ok); font-weight: 600; }
+  .error, .problem { color: var(--line); }
+  .problem { border: 1px solid var(--line); border-radius: .4rem; padding: .6rem .8rem; margin: 0 0 1rem; }
+  form { display: inline; margin: 0; }
+  button {
+    font: inherit; font-size: .85rem; padding: .35rem .75rem; border-radius: .4rem;
+    border: 1px solid var(--grid); background: transparent; color: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--line); color: var(--line); }
+  button:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
+  details { margin-top: .5rem; }
+  summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+  textarea {
+    display: block; width: 100%; box-sizing: border-box; min-height: 10rem; margin: .5rem 0;
+    font: .85rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: transparent; color: inherit; border: 1px solid var(--grid); border-radius: .4rem;
+    padding: .5rem;
+  }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <p class="meta"><a href="{{ url_for('home.index') }}">← Charts</a></p>
+  <h1>Christmas lights</h1>
+
+  {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+
+  <h2>Devices</h2>
+  <ul>
+    {% for d in devices %}
+      <li>
+        <div class="row">
+          <span class="name">{{ d.label }} <span class="meta">· {{ d.kind }}</span></span>
+          {% if d.status %}
+            <span class="meta">
+              {% if d.status.running %}<span class="playing">▶ {{ d.status.pattern }}</span>
+              {% else %}stopped{% endif %}
+              · {{ d.status.host }}
+            </span>
+            <form method="post" action="{{ url_for('xmaslights.stop') }}">
+              <input type="hidden" name="device" value="{{ d.name }}">
+              <button>Stop</button>
+            </form>
+            <form method="post" action="{{ url_for('xmaslights.blackout') }}">
+              <input type="hidden" name="device" value="{{ d.name }}">
+              <button>Blackout</button>
+            </form>
+          {% else %}
+            <span class="meta">not set up: set {{ d.env }} in compose/.env</span>
+          {% endif %}
+        </div>
+        {% if d.status and d.status.error %}<p class="meta error">{{ d.status.error }}</p>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="meta">Stop hands the tree back to WLED's own effect after a few seconds.
+    Blackout keeps the lights off, including after a restart.</p>
+
+  <h2>Patterns</h2>
+  {% if patterns %}
+    <ul>
+      {% for p in patterns %}
+        <li>
+          <div class="row">
+            <span class="name">{{ p.name }} <span class="meta">· {{ p.type }}</span>
+              {% for a in p.active_on %}<span class="playing"> ▶ {{ a }}</span>{% endfor %}
+            </span>
+            {% for d in devices if d.status %}
+              <form method="post" action="{{ url_for('xmaslights.activate') }}">
+                <input type="hidden" name="device" value="{{ d.name }}">
+                <input type="hidden" name="pattern" value="{{ p.name }}">
+                <button>Play on {{ d.label }}</button>
+              </form>
+            {% endfor %}
+          </div>
+          <details>
+            <summary>Edit</summary>
+            <form method="post" action="{{ url_for('xmaslights.save') }}">
+              <textarea name="definition" aria-label="Pattern JSON for {{ p.name }}">{{ p.json }}</textarea>
+              <button>Save</button>
+            </form>
+            <form method="post" action="{{ url_for('xmaslights.delete', name=p.name) }}">
+              <button>Delete {{ p.name }}</button>
+            </form>
+          </details>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No patterns yet.</p>
+  {% endif %}
+
+  <h2>New pattern</h2>
+  <form method="post" action="{{ url_for('xmaslights.save') }}">
+    <textarea name="definition" aria-label="New pattern JSON">{{ example }}</textarea>
+    <button>Save</button>
+  </form>
+  <p class="meta">
+    Types: solid (colour) · chase (colour, length, speed px/s, background) ·
+    rainbow (speed cycles/s, spread) · twinkle (colour, background, density 0-1, speed).
+    Optional "fps" (1-60) is capped by each device's limit. Saving an existing name replaces it.
+  </p>
+</main>
+</body>
+</html>

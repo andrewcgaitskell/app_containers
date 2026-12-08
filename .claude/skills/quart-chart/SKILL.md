@@ -39,7 +39,7 @@ description: Add or change a chart page in quart_app (temperature or other senso
 ## Access
 - The app listens on the LAN (`QUART_HOST=0.0.0.0` in compose) with no
   login, by choice. Chart pages must stay read-only.
-- Pages that change state (e.g. the planned `/xmaslights`, issue #4) are
+- Pages that change state (e.g. `/xmaslights`, issue #4) are
   also open to the LAN without login; put them in their own blueprint,
   use POST for actions, and don't add Pi-only checks.
 

@@ -6,6 +6,24 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- Christmas lights page `/xmaslights` (issue #4, stage 4), open to the LAN
+  without login and linked from the landing page: per device (tree,
+  Govee) play a pattern, stop (WLED returns to its own effect) or black
+  out (a built-in `blackout` pattern that keeps streaming black at 2 fps,
+  since WLED reverts to its own effect a few seconds after DDP stops; it
+  is saved as the active pattern, so it survives a restart); create, edit
+  and delete patterns as JSON. Actions are POSTed forms
+  under `/xmaslights/api/...`; `GET /xmaslights/api/status` returns JSON.
+  `xmaslights/manager.py` runs one player task per configured device,
+  started from `before_serving`. Startup seeds the starter patterns
+  whether or not any light is set up; the manager resumes
+  each device's active pattern after a restart, switches patterns without
+  a blackout, caps a pattern's fps at the device's, and records a failing
+  device's error without affecting the other. Shutdown stops the players
+  without a blackout. The app starts normally with no hosts set or no
+  database. Takes effect after `docker compose up -d quart_app` with
+  `WLED_HOST`/`GOVEE_HOST` in `compose/.env`. Tests in
+  `tests/quart_app/test_xmaslights_app.py`.
 - Pattern storage `quart_app/xmaslights/store.py` (issue #4, stage 3):
   patterns and each device's active pattern are rows in the existing
   `data.mqtt_messages` table (no new tables), on topics

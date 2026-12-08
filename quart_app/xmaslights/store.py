@@ -5,6 +5,11 @@ table (issue #4: no new tables). Rows are written by the app, not MQTT:
   xmaslights/pattern/<name>      pattern definition, or {"deleted": true}
   xmaslights/active/<device>     {"pattern": "<name>"} or {"pattern": null}
 
+"blackout" is a built-in pattern (BLACKOUT), not stored: it streams black
+at 2 fps, because WLED goes back to its own effect a few seconds after DDP
+frames stop. It can be made active like any pattern, so it survives a
+restart, but it can't be saved, deleted or listed.
+
 Rows are append-only and the newest row per topic is the current value, so
 editing a pattern keeps its history. The MQTT listener stores every message
 it sees in the same table, so anything read back is untrusted: rows that
@@ -23,6 +28,9 @@ ACTIVE_PREFIX = "xmaslights/active/"
 DEVICES = ("tree", "govee")
 
 NAME_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+
+BLACKOUT_NAME = "blackout"
+BLACKOUT = {"name": BLACKOUT_NAME, "type": "solid", "params": {"colour": [0, 0, 0]}, "fps": 2}
 MAX_PARAMS_JSON = 4096
 
 # All rows under a topic prefix ($1, e.g. 'xmaslights/pattern/%'), oldest
@@ -40,7 +48,8 @@ INSERT_SQL = """
 """
 
 SEED_PATTERNS = [
-    {"name": "warm-white", "type": "solid", "params": {"colour": [255, 140, 40]}},
+    # [255, 140, 40] looked like WLED's default orange; this reads as warm white
+    {"name": "warm-white", "type": "solid", "params": {"colour": [255, 180, 110]}},
     {"name": "warm-chase", "type": "chase",
      "params": {"colour": [255, 140, 40], "length": 8, "speed": 30}},
     {"name": "red-green-chase", "type": "chase",
@@ -67,6 +76,8 @@ def validate_pattern(definition) -> dict:
     name = definition.get("name")
     if not isinstance(name, str) or not NAME_RE.match(name):
         raise PatternError("name must be 1-40 characters: a-z, 0-9 and -")
+    if name == BLACKOUT_NAME:
+        raise PatternError(f"{BLACKOUT_NAME!r} is built in; choose another name")
     kind = definition.get("type")
     if kind not in PATTERNS:
         raise PatternError(f"type must be one of: {', '.join(sorted(PATTERNS))}")
@@ -137,8 +148,11 @@ async def list_patterns(pool) -> list:
 
 
 async def get_pattern(pool, name):
-    """The current definition of one pattern, or None."""
+    """The current definition of one pattern (or the built-in blackout),
+    or None."""
     _check_name(name)
+    if name == BLACKOUT_NAME:
+        return dict(BLACKOUT)
     for pattern in await list_patterns(pool):
         if pattern["name"] == name:
             return pattern
@@ -155,6 +169,9 @@ async def save_pattern(pool, definition) -> dict:
 async def delete_pattern(pool, name) -> bool:
     """Mark a pattern deleted. False if there was no such pattern. Devices
     still pointing at it then show as stopped."""
+    _check_name(name)
+    if name == BLACKOUT_NAME:
+        raise PatternError(f"{BLACKOUT_NAME!r} is built in and can't be deleted")
     if await get_pattern(pool, name) is None:
         return False
     await _insert(pool, PATTERN_PREFIX + name, {"deleted": True})
@@ -175,6 +192,7 @@ async def get_active(pool) -> dict:
     device whose pattern was deleted, or whose row isn't valid, is None."""
     selections = await _latest(pool, ACTIVE_PREFIX)
     patterns = {p["name"]: p for p in await list_patterns(pool)}
+    patterns[BLACKOUT_NAME] = dict(BLACKOUT)
     active = {}
     for device in DEVICES:
         payload = selections.get(device)

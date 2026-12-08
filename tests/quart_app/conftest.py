@@ -8,6 +8,7 @@ import json
 import pytest
 
 import main
+from xmaslights import store
 
 
 class FakePool:
@@ -63,8 +64,10 @@ class FakeSession:
 def app():
     main.app.config["TESTING"] = True
     main.app.config.pop("PG_POOL", None)
+    main.app.config.pop("XMASLIGHTS", None)
     yield main.app
     main.app.config.pop("PG_POOL", None)
+    main.app.config.pop("XMASLIGHTS", None)
     main.app.http_session = None
 
 
@@ -97,3 +100,32 @@ def capture_render(monkeypatch):
         return captured
 
     return _capture
+
+
+class FakeTable:
+    """An append-only data.mqtt_messages with fetch(ROWS_SQL) and
+    execute(INSERT_SQL). Payloads are kept as JSON text, as asyncpg
+    returns JSONB by default."""
+
+    def __init__(self):
+        self.rows = []
+
+    def add(self, topic, payload):
+        """A row written by someone else (e.g. the MQTT listener)."""
+        text = payload if isinstance(payload, str) else json.dumps(payload)
+        self.rows.append({"topic": topic, "payload": text})
+
+    async def fetch(self, query, pattern):
+        assert query == store.ROWS_SQL
+        assert pattern.endswith("%") and "%" not in pattern[:-1] and "_" not in pattern
+        return [r for r in self.rows if r["topic"].startswith(pattern[:-1])]
+
+    async def execute(self, query, topic, payload):
+        assert query == store.INSERT_SQL
+        assert isinstance(payload, str)
+        self.rows.append({"topic": topic, "payload": payload})
+
+
+@pytest.fixture
+def table():
+    return FakeTable()

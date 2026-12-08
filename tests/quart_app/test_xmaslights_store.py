@@ -1,40 +1,10 @@
-"""Tests for xmaslights.store (issue #4, stage 3). No Postgres: FakeTable
-stands in for data.mqtt_messages and understands the two queries the store
-uses."""
+"""Tests for xmaslights.store (issue #4, stage 3). No Postgres: the `table`
+fixture (FakeTable in conftest.py) stands in for data.mqtt_messages."""
 import json
 
 import pytest
 
 from xmaslights import store
-
-
-class FakeTable:
-    """An append-only data.mqtt_messages with fetch(ROWS_SQL) and
-    execute(INSERT_SQL). Payloads are kept as JSON text, as asyncpg
-    returns JSONB by default."""
-
-    def __init__(self):
-        self.rows = []
-
-    def add(self, topic, payload):
-        """A row written by someone else (e.g. the MQTT listener)."""
-        text = payload if isinstance(payload, str) else json.dumps(payload)
-        self.rows.append({"topic": topic, "payload": text})
-
-    async def fetch(self, query, pattern):
-        assert query == store.ROWS_SQL
-        assert pattern.endswith("%") and "%" not in pattern[:-1] and "_" not in pattern
-        return [r for r in self.rows if r["topic"].startswith(pattern[:-1])]
-
-    async def execute(self, query, topic, payload):
-        assert query == store.INSERT_SQL
-        assert isinstance(payload, str)
-        self.rows.append({"topic": topic, "payload": payload})
-
-
-@pytest.fixture
-def table():
-    return FakeTable()
 
 
 CHASE = {"name": "warm-chase", "type": "chase", "params": {"length": 8}}
@@ -250,3 +220,32 @@ async def test_seed_does_not_return_after_patterns_are_deleted(table):
 
     assert await store.seed_patterns(table) == 0
     assert await store.list_patterns(table) == []
+
+
+# -------------------------------------------------------------- blackout
+
+async def test_blackout_is_built_in_and_not_listed(table):
+    assert await store.get_pattern(table, "blackout") == store.BLACKOUT
+    assert await store.list_patterns(table) == []
+
+
+async def test_blackout_can_be_made_active(table):
+    await store.set_active(table, "govee", "blackout")
+
+    assert (await store.get_active(table))["govee"] == store.BLACKOUT
+
+
+async def test_blackout_cannot_be_saved_or_deleted(table):
+    with pytest.raises(store.PatternError, match="built in"):
+        await store.save_pattern(table, {"name": "blackout", "type": "solid"})
+    with pytest.raises(store.PatternError, match="built in"):
+        await store.delete_pattern(table, "blackout")
+
+    assert table.rows == []
+
+
+async def test_stored_rows_cannot_override_blackout(table):
+    table.add("xmaslights/pattern/blackout", {"name": "blackout", "type": "rainbow"})
+    await store.set_active(table, "tree", "blackout")
+
+    assert (await store.get_active(table))["tree"] == store.BLACKOUT
