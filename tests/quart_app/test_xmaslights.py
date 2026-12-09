@@ -258,6 +258,78 @@ def test_govee_ready_at_is_when_the_hold_off_ends():
     assert sender.ready_at == pytest.approx(11.05)
 
 
+def colorwc(datagram):
+    msg = json.loads(datagram)["msg"]
+    assert msg["cmd"] == "colorwc"
+    return msg["data"]
+
+
+def test_govee_single_colour_frame_uses_colorwc():
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3)
+
+    hold = sender.show(bytes([0, 255, 160] * 3))  # turquoise
+
+    turn, only = transport.sent
+    assert json.loads(turn)["msg"]["cmd"] == "turn"
+    assert colorwc(only) == {"color": {"r": 0, "g": 255, "b": 160}, "colorTemInKelvin": 0}
+    assert hold == pytest.approx(2 / 20)
+
+
+def test_govee_unchanged_single_colour_sends_nothing_until_resend():
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3, clock=clock)
+    sender.show(bytes([128, 0, 255] * 3))
+    transport.sent.clear()
+
+    sender.show(bytes([128, 0, 255] * 3))
+    assert transport.sent == []
+
+    clock.now += 2.5
+    sender.show(bytes([128, 0, 255] * 3))
+    assert [colorwc(m)["color"] for m in transport.sent] == [{"r": 128, "g": 0, "b": 255}]
+
+
+def test_govee_black_and_mixed_frames_still_use_ptreal():
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3)
+    sender.show(bytes([9, 9, 9] * 3))
+    transport.sent.clear()
+
+    sender.show(bytes(9))  # all black
+    sender.show(bytes([1, 2, 3, 0, 0, 0, 0, 0, 0]))  # mixed: only bulb 0 changes
+
+    assert [ptreal_packets(m) for m in transport.sent] == [
+        [govee.build_govee_packet([0, 1, 2], (0, 0, 0))],
+        [govee.build_govee_packet([0], (1, 2, 3))],
+    ]
+
+
+def test_govee_mixed_then_single_colour_switches_to_colorwc():
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3)
+    sender.show(bytes([1, 2, 3, 0, 0, 0, 0, 0, 0]))
+    transport.sent.clear()
+
+    sender.show(bytes([255, 0, 255] * 3))
+
+    [only] = transport.sent
+    assert colorwc(only)["color"] == {"r": 255, "g": 0, "b": 255}
+
+
+@pytest.mark.parametrize(
+    "frame, bulbs, expected",
+    [
+        (bytes([5, 6, 7] * 4), 4, (5, 6, 7)),
+        (bytes([5, 6, 7] * 3 + [5, 6, 8]), 4, None),
+        (bytes([5, 6, 7] * 3 + [9, 9, 9]), 3, (5, 6, 7)),  # 4th pixel isn't a bulb
+    ],
+)
+def test_uniform_colour(frame, bulbs, expected):
+    assert govee.uniform_colour(frame, bulbs) == expected
+
+
 def test_govee_sender_rejects_too_many_bulbs():
     with pytest.raises(ValueError):
         govee.GoveeSender(FakeTransport(), 17)

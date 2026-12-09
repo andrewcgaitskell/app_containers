@@ -6,6 +6,11 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- `notes/xmaslights/govee_proof.py --step palette`: shows mixed colours
+  (turquoise, cyan, purple, magenta, pink, ...) on the Govee string two
+  ways, whole string with the documented `colorwc` and one per bulb with
+  `ptReal`, to find out why some colours that render on the tree don't
+  on the Govee string.
 - Synced lights: devices playing the same pattern share a time origin, so
   the tree and the Govee string show the same point of it at the same
   moment, each at its own frame rate. Playing a pattern that the other
@@ -164,6 +169,13 @@ History before November 2026 is in `git log`.
   Docker test runner now mounts `backup/` (re-run its `install` line).
 
 ### Changed
+- Govee: when every bulb is the same (non-black) colour, the sender sends
+  one documented `colorwc` message instead of `ptReal`. Turquoise and
+  purple render correctly with `colorwc` on this string; with `ptReal`
+  they didn't seem to. This covers `colour-cycle`, `solid` and a shared
+  colour in **Play on both**; patterns with a different colour per bulb
+  still use `ptReal`, and black still uses `ptReal`. The palette test
+  gains a whole-string `ptReal` pass for a direct comparison.
 - Issue #4 (Christmas lights) scope, as decided: the Docker stack is
   unchanged (everything runs in `quart_app`; only environment variables
   added); patterns, active selections and layouts live in the existing

@@ -21,6 +21,10 @@ Steps (default: whole, order, bounce):
   bounce  one bulb travels end to end and back, at shorter and shorter
           delays (0.5 s down to 0.033 s per step). Note the last delay
           that still looks smooth: that sets GOVEE_FPS.
+  palette (only on request) mixed colours three ways, 2 s per colour:
+          the whole string with the documented colorwc; the whole
+          string with ptReal (every bulb the same colour, so it's easy
+          to compare); then one colour per bulb with ptReal, held 20 s.
 The run ends with every bulb set to off (ptReal black). Use the Govee app
 or `--step whole` to bring the string back.
 
@@ -167,11 +171,51 @@ def step_bounce(govee, n, passes):
             time.sleep(delay)
 
 
+PALETTE = [
+    ("red", (255, 0, 0)),
+    ("orange", (255, 100, 0)),
+    ("yellow", (255, 255, 0)),
+    ("green", (0, 255, 0)),
+    ("turquoise", (0, 255, 160)),
+    ("cyan", (0, 255, 255)),
+    ("blue", (0, 0, 255)),
+    ("purple", (128, 0, 255)),
+    ("magenta", (255, 0, 255)),
+    ("pink", (255, 60, 120)),
+    ("warm white", (255, 180, 110)),
+]
+
+
+def step_palette(govee, n):
+    govee.send(message("turn", {"value": 1}))
+    for name, (r, g, b) in PALETTE:
+        print(f"palette, whole string (colorwc): {name} {r},{g},{b} (2 s)")
+        govee.send(message("colorwc", {"color": {"r": r, "g": g, "b": b}, "colorTemInKelvin": 0}))
+        if not govee.dry_run:
+            time.sleep(2)
+    for name, rgb in PALETTE:
+        print(f"palette, whole string (ptReal): {name} {rgb[0]},{rgb[1]},{rgb[2]} (2 s)")
+        govee.set_bulbs([(range(1, n + 1), rgb)])
+        if govee.dry_run:
+            break  # one is enough to check the packet
+        time.sleep(2)
+    print("palette, one colour per bulb (ptReal), 20 s:")
+    changes = []
+    for bulb in range(1, n + 1):
+        name, rgb = PALETTE[(bulb - 1) % len(PALETTE)]
+        print(f"  bulb {bulb:2}: {name} {rgb[0]},{rgb[1]},{rgb[2]}")
+        changes.append(([bulb], rgb))
+    govee.set_bulbs(changes)
+    if not govee.dry_run:
+        time.sleep(20)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("host", help="Govee string IP address")
     parser.add_argument("--bulbs", type=int, default=15)
-    parser.add_argument("--step", choices=["default", "status", "whole", "order", "bounce"],
+    parser.add_argument("--step",
+                        choices=["default", "status", "whole", "order", "bounce", "palette"],
                         default="default")
     parser.add_argument("--passes", type=int, default=2, help="bounce passes per delay")
     parser.add_argument("--combine", action="store_true",
@@ -193,6 +237,8 @@ def main():
                 step_order(govee, n)
             elif step == "bounce":
                 step_bounce(govee, n, args.passes)
+            elif step == "palette":
+                step_palette(govee, n)
     except KeyboardInterrupt:
         print()
     finally:

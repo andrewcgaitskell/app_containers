@@ -55,12 +55,24 @@ def changed_groups(previous, frame: bytes, bulb_count: int) -> list:
     return sorted(groups.items())
 
 
+def uniform_colour(frame: bytes, bulb_count: int):
+    """The one colour every bulb has in this frame, or None if they differ."""
+    first = tuple(frame[0:3])
+    for index in range(1, bulb_count):
+        if tuple(frame[3 * index:3 * index + 3]) != first:
+            return None
+    return first
+
+
 class GoveeSender:
     """Sends frames to the Govee string. `transport` is anything with
     sendto(bytes), e.g. an asyncio datagram transport connected to it.
 
     Only changed bulbs are sent, one ptReal message per colour, or all in
-    one message with combine=True (untested on the device so far).
+    one message with combine=True (untested on the device so far). When
+    every bulb is the same (non-black) colour, one documented colorwc
+    message is sent instead: on this string it renders mixed colours like
+    turquoise and purple correctly, which ptReal didn't seem to.
 
     The string copes with about max_msgs_per_sec messages a second, so
     show() returns how long to wait before the next frame: messages sent /
@@ -107,10 +119,18 @@ class GoveeSender:
         )
         if full:
             self.full_sent_at = now
-        packets = [
-            build_govee_packet(bulbs, rgb)
-            for rgb, bulbs in changed_groups(None if full else self.last, frame, self.bulb_count)
-        ]
+        groups = changed_groups(None if full else self.last, frame, self.bulb_count)
+        colour = uniform_colour(frame, self.bulb_count)
+        if groups and colour is not None and colour != (0, 0, 0):
+            # Every bulb the same colour: the documented colorwc renders
+            # mixed colours (turquoise, purple) right; ptReal doesn't seem to.
+            r, g, b = colour
+            self.transport.sendto(
+                message("colorwc", {"color": {"r": r, "g": g, "b": b}, "colorTemInKelvin": 0})
+            )
+            sent += 1
+            groups = []
+        packets = [build_govee_packet(bulbs, rgb) for rgb, bulbs in groups]
         if packets and self.combine:
             self.transport.sendto(pt_real(packets))
             sent += 1
