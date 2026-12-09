@@ -55,8 +55,11 @@ SEED_PATTERNS = [
     {"name": "warm-white", "type": "solid", "params": {"colour": [255, 180, 110]}},
     {"name": "warm-chase", "type": "chase",
      "params": {"colour": [255, 140, 40], "length": 8, "speed": 30}},
+    # Chain-relative and crisp, so it looks alike on the tree and the
+    # Govee string and needs only 2 Govee messages a step.
     {"name": "red-green-chase", "type": "chase",
-     "params": {"colour": [255, 0, 0], "background": [0, 60, 0], "length": 10, "speed": 20}},
+     "params": {"colour": [255, 0, 0], "background": [0, 60, 0],
+                "length_share": 0.2, "lap_seconds": 12, "fade": False}},
     {"name": "rainbow", "type": "rainbow", "params": {"speed": 0.2, "spread": 1}},
     {"name": "twinkle", "type": "twinkle",
      "params": {"colour": [255, 255, 255], "background": [10, 5, 0], "density": 0.15}},

@@ -171,6 +171,16 @@ History before November 2026 is in `git log`.
   Docker test runner now mounts `backup/` (re-run its `install` line).
 
 ### Changed
+- `chase` gains optional `lap_seconds` (time for the head to travel the
+  whole chain) and `length_share` (tail as a share of the chain), which
+  override `speed`/`length` so one pattern looks alike on the 50-pixel
+  tree and the 15-bulb Govee string, and `fade` (`false`: crisp, two
+  colours, so each step changes just 2 Govee bulbs). The old pixel-based
+  `red-green-chase` was too fast on the tree and, with a fading 10-bulb
+  tail moving 20 bulbs/s, more than the Govee string could keep up with.
+  The `red-green-chase` starter is now `length_share` 0.2, `lap_seconds`
+  12, `fade` false (affects new databases; edit the stored pattern on the
+  page to update an existing one).
 - Govee: when every bulb is the same (non-black) colour, the sender sends
   one documented `colorwc` message instead of `ptReal`. Turquoise and
   purple render correctly with `colorwc` on this string; with `ptReal`

@@ -426,6 +426,51 @@ def test_chase_wraps_round_the_chain():
     assert [i for i, p in enumerate(frame) if p != (0, 0, 0)] == [0, 8, 9]
 
 
+def test_chase_without_fade_has_only_two_colours():
+    params = {"colour": [255, 0, 0], "background": [0, 60, 0], "length": 4, "fade": False}
+
+    frame = pixels(patterns.chase(0.3, 20, params))
+
+    assert set(frame) == {(255, 0, 0), (0, 60, 0)}
+    assert frame.count((255, 0, 0)) == 4
+
+
+def test_chain_relative_chase_matches_on_tree_and_govee():
+    params = {"length_share": 0.2, "lap_seconds": 10, "fade": False, "colour": [9, 9, 9]}
+
+    for t in (0, 2.5, 5, 7.5):
+        tree = pixels(patterns.chase(t, 50, params))
+        bulbs = pixels(patterns.chase(t, 15, params))
+        assert tree.count((9, 9, 9)) == 10 and bulbs.count((9, 9, 9)) == 3
+        # the head is at the same share of the way along both chains
+        tree_head = max(i for i, p in enumerate(tree) if p == (9, 9, 9) and tree[(i + 1) % 50] != p)
+        bulb_head = max(i for i, p in enumerate(bulbs) if p == (9, 9, 9) and bulbs[(i + 1) % 15] != p)
+        assert abs(tree_head / 50 - bulb_head / 15) < 0.1
+
+
+def test_chase_lap_seconds_zero_stands_still():
+    params = {"lap_seconds": 0, "length": 2, "fade": False, "colour": [1, 1, 1]}
+
+    assert patterns.chase(0, 10, params) == patterns.chase(99, 10, params)
+
+
+def test_crisp_chase_on_govee_needs_two_messages_a_step_and_never_falls_behind():
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 15, clock=clock)
+    params = {"colour": [255, 0, 0], "background": [0, 60, 0],
+              "length_share": 0.2, "lap_seconds": 12, "fade": False}
+    sender.show(patterns.chase(0, 15, params))
+
+    for step in range(1, 120):  # 12 s at 10 fps, under the 2 s resend
+        clock.now += 0.1
+        transport.sent.clear()
+        frame = patterns.chase(step / 10, 15, params)
+        sender.show(frame)
+        assert len(transport.sent) <= 2
+        assert sender.state == [tuple(frame[3 * i:3 * i + 3]) for i in range(15)]
+
+
 def test_rainbow_starts_red_and_spreads_hues():
     frame = pixels(patterns.rainbow(0, 6, {}))
 

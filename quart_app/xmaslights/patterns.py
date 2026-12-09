@@ -10,7 +10,13 @@ or None for a pixel the layout doesn't place. Patterns that don't use it
 ignore it; with no layout it treats the chain as one run going up.
 
   solid    colour
-  chase    colour, length (pixels), speed (pixels/s), background
+  chase    colour, length (pixels), speed (pixels/s), background,
+           fade (true: the tail fades; false: crisp, two colours only).
+           lap_seconds (time for the head to go the whole chain) and
+           length_share (tail as a share of the chain, 0-1) override
+           speed and length, so one pattern looks the same on 50 pixels
+           and 15 bulbs. Crisp, chain-relative chases suit the Govee
+           string: each step changes just 2 bulbs.
   rainbow  speed (cycles/s), spread (rainbows along the axis),
            axis ("chain", "height" or "angle")
   twinkle  colour, background, density (0-1, share lit at once),
@@ -77,16 +83,27 @@ def solid(t, n, params, positions=None):
 def chase(t, n, params, positions=None):
     colour = _colour(params, "colour", WARM)
     background = _colour(params, "background", BLACK)
-    length = int(_number(params, "length", 8, 1, max(n, 1)))
-    speed = _number(params, "speed", 30, -1000, 1000)
+    if "length_share" in params:
+        length = max(1, round(n * _number(params, "length_share", 0.2, 0, 1)))
+    else:
+        length = int(_number(params, "length", 8, 1, max(n, 1)))
+    length = min(length, max(n, 1))
+    if "lap_seconds" in params:
+        lap = _number(params, "lap_seconds", 10, -3600, 3600)
+        speed = n / lap if lap else 0
+    else:
+        speed = _number(params, "speed", 30, -1000, 1000)
+    fade = params.get("fade", True) is not False
     head = int(t * speed) % n if n else 0
     pixels = []
     for i in range(n):
         behind = (head - i) % n
-        if behind < length:
-            pixels.append(_blend(background, colour, 1 - behind / length))  # fading tail
-        else:
+        if behind >= length:
             pixels.append(background)
+        elif fade:
+            pixels.append(_blend(background, colour, 1 - behind / length))
+        else:
+            pixels.append(colour)
     return _frame(pixels)
 
 
