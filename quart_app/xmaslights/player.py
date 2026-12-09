@@ -23,7 +23,7 @@ async def open_sender(config, loop=None):
 
 
 async def play(sender, make_frame, fps, stop: asyncio.Event, *,
-               clock=time.monotonic, blackout=True):
+               clock=time.monotonic, blackout=True, origin=None):
     """Send make_frame(t) at `fps` until `stop` is set or the task is
     cancelled, then call sender.stop(blackout).
 
@@ -31,14 +31,27 @@ async def play(sender, make_frame, fps, stop: asyncio.Event, *,
     last was due, so timing doesn't drift. sender.show() may return a
     longer hold-off (the Govee message limit), which then sets the gap. If a
     frame is late, the schedule restarts from now instead of sending a
-    burst to catch up.
+    burst to catch up. If the sender has a ready_at (Govee), the first frame
+    waits for it, so switching patterns doesn't break the message limit.
+
+    t is seconds since `origin` (a clock() reading), or since the first
+    frame if None. Devices given the same origin show the same point of
+    the pattern at the same moment, whatever their frame rates.
     """
     interval = 1 / fps
-    start = clock()
-    due = start
     try:
+        ready_at = getattr(sender, "ready_at", None)
+        wait = ready_at - clock() if ready_at else 0
+        if wait > 0:
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=wait)
+            except asyncio.TimeoutError:
+                pass
+        due = clock()
+        if origin is None:
+            origin = due
         while not stop.is_set():
-            hold = sender.show(make_frame(clock() - start)) or 0
+            hold = sender.show(make_frame(clock() - origin)) or 0
             due += max(interval, hold)
             delay = due - clock()
             if delay <= 0:

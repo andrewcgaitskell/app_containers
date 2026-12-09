@@ -67,6 +67,9 @@ SEED_PATTERNS = [
     {"name": "sweep-red", "type": "sweep",
      "params": {"colour": [255, 0, 0], "background": [0, 30, 0], "width": 90, "speed": 60}},
     {"name": "rainbow-up", "type": "rainbow", "params": {"axis": "height", "speed": 0.3}},
+    # One colour at a time, changing slowly: the same on every device, and
+    # one Govee message a frame, so it stays smooth there too.
+    {"name": "colour-cycle", "type": "rainbow", "params": {"spread": 0, "speed": 0.05}},
 ]
 
 

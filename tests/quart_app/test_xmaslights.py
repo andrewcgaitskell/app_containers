@@ -202,6 +202,62 @@ def test_ddp_show_never_holds_off():
     assert ddp.DdpSender(FakeTransport(), 2).show(bytes(6)) == 0
 
 
+class FakeClock:
+    def __init__(self, now=100.0):
+        self.now = now
+
+    def __call__(self):
+        return self.now
+
+
+def test_govee_resends_the_whole_frame_every_2_seconds():
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3, clock=clock)
+    black = bytes(9)
+    sender.show(black)
+    transport.sent.clear()
+
+    clock.now += 1.9
+    sender.show(black)
+    assert transport.sent == []  # unchanged, resend not due
+
+    clock.now += 0.2
+    hold = sender.show(black)
+    # one message for all three bulbs, no "turn"
+    assert [ptreal_packets(m) for m in transport.sent] == [
+        [govee.build_govee_packet([0, 1, 2], (0, 0, 0))]
+    ]
+    assert hold == pytest.approx(1 / 20)
+
+
+def test_govee_resend_can_be_turned_off():
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 3, resend_every=0, clock=clock)
+    sender.show(bytes(9))
+    transport.sent.clear()
+
+    clock.now += 60
+    sender.show(bytes(9))
+
+    assert transport.sent == []
+
+
+def test_govee_ready_at_is_when_the_hold_off_ends():
+    clock = FakeClock(10.0)
+    sender = govee.GoveeSender(FakeTransport(), 3, clock=clock)
+
+    sender.show(bytes([255, 0, 0, 0, 0, 0, 255, 0, 0]))  # turn + 2 colours
+
+    assert sender.ready_at == pytest.approx(10.15)
+
+    clock.now = 11.0
+    sender.stop()
+
+    assert sender.ready_at == pytest.approx(11.05)
+
+
 def test_govee_sender_rejects_too_many_bulbs():
     with pytest.raises(ValueError):
         govee.GoveeSender(FakeTransport(), 17)
@@ -405,6 +461,39 @@ async def test_play_waits_for_the_longer_of_frame_interval_and_hold_off(
 
     # clock stands still, so each wait is the whole gap, added up
     assert timeouts == [pytest.approx(expected_gap), pytest.approx(2 * expected_gap)]
+
+
+async def test_play_waits_for_the_senders_ready_at_before_the_first_frame(monkeypatch):
+    stop = asyncio.Event()
+    timeouts = []
+
+    async def fake_wait_for(awaitable, timeout):
+        awaitable.close()
+        timeouts.append(timeout)
+        if len(timeouts) == 2:
+            stop.set()
+        raise asyncio.TimeoutError
+
+    monkeypatch.setattr(player.asyncio, "wait_for", fake_wait_for)
+    sender = RecordingSender()
+    sender.ready_at = 5.3
+
+    await player.play(sender, lambda t: b"x", fps=10, stop=stop, clock=lambda: 5.0)
+
+    assert timeouts[0] == pytest.approx(0.3)  # the old frame's hold-off
+    assert sender.frames == [b"x"]
+
+
+async def test_play_sends_nothing_if_stopped_while_waiting_for_ready_at():
+    stop = asyncio.Event()
+    stop.set()
+    sender = RecordingSender()
+    sender.ready_at = 1e12
+
+    await player.play(sender, lambda t: b"x", fps=10, stop=stop)
+
+    assert sender.frames == []
+    assert sender.stopped == [True]
 
 
 async def test_play_stops_sender_when_cancelled():

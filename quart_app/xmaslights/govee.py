@@ -10,10 +10,13 @@ set of bulbs. Confirmed on this string in stage 0b (colour order right,
 smooth at 10 fps with 2 messages a frame, i.e. 20 messages/s; faster
 failed). A firmware update could break it.
 """
+import asyncio
 import base64
 import json
+import time
 
 GOVEE_PORT = 4003
+REPLY_PORT = 4002  # the string answers devStatus to this port on the sender
 MAX_BULBS = 16  # mask is 16 bits wide
 
 
@@ -62,27 +65,51 @@ class GoveeSender:
     The string copes with about max_msgs_per_sec messages a second, so
     show() returns how long to wait before the next frame: messages sent /
     max_msgs_per_sec. A chase (2 messages) keeps 10 fps; a rainbow (up to
-    15 colours) slows to 1-2 fps. 0 means no limit."""
+    15 colours) slows to 1-2 fps. 0 means no limit. ready_at is when the
+    next message may go, so a new pattern doesn't start inside the last
+    frame's hold-off.
+
+    UDP has no acknowledgement, so a lost message would otherwise never be
+    repeated (the next frames are unchanged). Every resend_every seconds
+    the whole frame is sent again, grouped by colour: one message for a
+    blackout. 0 turns that off."""
 
     def __init__(self, transport, bulb_count: int, combine: bool = False,
-                 max_msgs_per_sec: float = 20):
+                 max_msgs_per_sec: float = 20, resend_every: float = 2.0,
+                 clock=time.monotonic):
         if not 1 <= bulb_count <= MAX_BULBS:
             raise ValueError(f"bulb_count must be 1-{MAX_BULBS}")
         self.transport = transport
         self.bulb_count = bulb_count
         self.combine = combine
         self.max_msgs_per_sec = max_msgs_per_sec
+        self.resend_every = resend_every
+        self.clock = clock
         self.last = None
+        self.full_sent_at = None
+        self.ready_at = 0.0
+
+    def _hold(self, sent, now) -> float:
+        hold = sent / self.max_msgs_per_sec if self.max_msgs_per_sec else 0.0
+        self.ready_at = now + hold
+        return hold
 
     def show(self, frame: bytes) -> float:
-        """Send the changes; return the seconds to hold off the next frame."""
+        """Send the changes (or everything, when a resend is due); return
+        the seconds to hold off the next frame."""
+        now = self.clock()
         sent = 0
         if self.last is None:
             self.transport.sendto(message("turn", {"value": 1}))
             sent += 1
+        full = self.last is None or (
+            self.resend_every and now - self.full_sent_at >= self.resend_every
+        )
+        if full:
+            self.full_sent_at = now
         packets = [
             build_govee_packet(bulbs, rgb)
-            for rgb, bulbs in changed_groups(self.last, frame, self.bulb_count)
+            for rgb, bulbs in changed_groups(None if full else self.last, frame, self.bulb_count)
         ]
         if packets and self.combine:
             self.transport.sendto(pt_real(packets))
@@ -92,11 +119,54 @@ class GoveeSender:
                 self.transport.sendto(pt_real([packet]))
                 sent += 1
         self.last = bytes(frame[:3 * self.bulb_count])
-        return sent / self.max_msgs_per_sec if self.max_msgs_per_sec else 0.0
+        return self._hold(sent, now)
 
     def stop(self, blackout: bool = True):
         """Set every bulb off (all of them, whatever was sent before)."""
         if blackout:
             black = build_govee_packet(range(self.bulb_count), (0, 0, 0))
             self.transport.sendto(pt_real([black]))
+            self._hold(1, self.clock())
         self.last = None
+
+
+class _ReplyProtocol(asyncio.DatagramProtocol):
+    def __init__(self, host, loop):
+        self.host = host
+        self.reply = loop.create_future()
+
+    def datagram_received(self, data, addr):
+        if addr[0] == self.host and not self.reply.done():
+            self.reply.set_result(data)
+
+
+def parse_status(data: bytes) -> dict:
+    """The data of a devStatus reply, or {} if it isn't one we understand.
+    The reply is untrusted: only its shape is checked, nothing is run."""
+    try:
+        msg = json.loads(data).get("msg")
+    except (ValueError, AttributeError):
+        return {}
+    if isinstance(msg, dict) and msg.get("cmd") == "devStatus" and isinstance(msg.get("data"), dict):
+        return msg["data"]
+    return {}
+
+
+async def query_status(host, port=GOVEE_PORT, reply_port=REPLY_PORT, timeout=2.0):
+    """Ask the string for its status. Returns the reply's data ({} if it
+    answered with something unexpected), or None if it didn't answer in
+    `timeout` seconds, which usually means LAN Control is off in the Govee
+    app or the address is wrong. Raises OSError if reply_port can't be
+    bound (e.g. another program, such as Home Assistant's Govee
+    integration, is listening on it)."""
+    loop = asyncio.get_running_loop()
+    transport, protocol = await loop.create_datagram_endpoint(
+        lambda: _ReplyProtocol(host, loop), local_addr=("0.0.0.0", reply_port)
+    )
+    try:
+        transport.sendto(message("devStatus", {}), (host, port))
+        return parse_status(await asyncio.wait_for(protocol.reply, timeout))
+    except asyncio.TimeoutError:
+        return None
+    finally:
+        transport.close()

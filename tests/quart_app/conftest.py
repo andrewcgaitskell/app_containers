@@ -60,6 +60,16 @@ class FakeSession:
         return self._request("GET", url, **kwargs)
 
 
+@pytest.fixture(autouse=True)
+def no_govee_status_queries(monkeypatch):
+    """The light manager asks Govee devices for their status in the
+    background; never let a test send that query on the network."""
+    async def fake_query(host, port=None, **kwargs):
+        return {}
+
+    monkeypatch.setattr("xmaslights.manager.query_status", fake_query)
+
+
 @pytest.fixture
 def app():
     main.app.config["TESTING"] = True

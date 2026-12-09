@@ -94,6 +94,13 @@
           {% endif %}
         </div>
         {% if d.status and d.status.error %}<p class="meta error">{{ d.status.error }}</p>{% endif %}
+        {% if d.status and d.status.answering is sameas false %}
+          <p class="meta error">Not answering on the LAN: check LAN Control is on in the Govee app.</p>
+        {% elif d.status and d.status.check_error %}
+          <p class="meta">Status check unavailable: {{ d.status.check_error }}</p>
+        {% elif d.status and d.status.answering %}
+          <p class="meta">Answering on the LAN.</p>
+        {% endif %}
       </li>
     {% endfor %}
   </ul>
@@ -116,6 +123,13 @@
                 <button>Play on {{ d.label }}</button>
               </form>
             {% endfor %}
+            {% if several %}
+              <form method="post" action="{{ url_for('xmaslights.activate') }}">
+                <input type="hidden" name="device" value="all">
+                <input type="hidden" name="pattern" value="{{ p.name }}">
+                <button>Play on both</button>
+              </form>
+            {% endif %}
           </div>
           <details>
             <summary>Edit</summary>

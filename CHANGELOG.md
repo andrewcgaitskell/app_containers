@@ -6,6 +6,21 @@ History before November 2026 is in `git log`.
 
 ## [Unreleased]
 ### Added
+- Synced lights: devices playing the same pattern share a time origin, so
+  the tree and the Govee string show the same point of it at the same
+  moment, each at its own frame rate. Playing a pattern that the other
+  device is already running joins its clock; a new **Play on both**
+  button (`POST /xmaslights/api/activate` with `device=all`) starts it on
+  both together; restarts resume all devices in step, and changing a
+  layout keeps the clock. New starter pattern `colour-cycle` (rainbow with
+  `spread` 0: one colour at a time, one Govee message a frame).
+- Govee status check: `govee.query_status()` asks the string for
+  `devStatus` (reply on UDP 4002), and the light manager does so every
+  60 s. The `/xmaslights` page says whether the string is answering and
+  warns to check LAN Control in the Govee app when it isn't (the string
+  has been seen to switch LAN Control off by itself); the status JSON has
+  `answering` and `check_error`. While the app runs, port 4002 is briefly
+  bound once a minute, so `govee_proof.py --step status` may find it busy.
 - Tree geometry (issue #4, stage 5): `quart_app/xmaslights/layout.py`
   places each pixel at a height (0-1) and angle round the tree from a
   layout of vertical zig-zag runs (pixels, angle, up, optional low/high),
@@ -188,6 +203,14 @@ History before November 2026 is in `git log`.
   `/usr/local/bin/run-app-tests` to pick this up.
 
 ### Fixed
+- Govee string sometimes ignored Blackout (and could miss any change):
+  the sender only sends changed bulbs and the device never acknowledges,
+  so one lost message was never repeated, and a new pattern's first frame
+  went out straight after the previous frame's burst, over the ~20
+  messages/s the string copes with. `GoveeSender` now resends the whole
+  frame every 2 s (one message for a blackout) and exposes `ready_at`;
+  `play()` waits for it before a new pattern's first frame. Takes effect
+  after `docker restart quart_app`.
 - `postgres/quart/app.py` ran `pg_dump -U pi5ha` with a hard-coded user
   (and a `PGUSER=pythonuser` that `-U` overrode). It now uses
   `POSTGRES_USER`, which compose passes in from `compose/.env`; if it is

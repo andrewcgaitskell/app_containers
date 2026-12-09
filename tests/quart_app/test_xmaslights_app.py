@@ -178,6 +178,7 @@ async def test_stop_halts_without_blackout(lights):
     assert status.pop("frames") > 0
     assert status == {
         "host": "192.0.2.37", "pattern": None, "running": False, "error": None, "layout": None,
+        "answering": None, "check_error": None,
     }
 
 

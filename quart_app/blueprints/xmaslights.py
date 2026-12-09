@@ -7,7 +7,8 @@ errors re-render the page with status 400.
 
 GET  /xmaslights                          the page
 GET  /xmaslights/api/status               JSON: device status and patterns
-POST /xmaslights/api/activate             device, pattern
+POST /xmaslights/api/activate             device (or "all": every device, in
+                                          step), pattern
 POST /xmaslights/api/stop                 device (WLED returns to its own effect)
 POST /xmaslights/api/blackout             device (all lights off: plays the
                                           built-in blackout pattern)
@@ -61,7 +62,8 @@ async def _page(error=None, status=200):
         pattern["active_on"] = [d for d, s in state.items() if s["pattern"] == pattern["name"]]
     example = json.dumps(store.SEED_PATTERNS[1] | {"name": "my-pattern"}, indent=2)
     body = await render_template("xmaslights.html", devices=devices, patterns=patterns,
-                                 error=error, example=example)
+                                 error=error, example=example,
+                                 several=len(lights.devices) > 1)
     return body, status
 
 
@@ -105,11 +107,19 @@ async def status():
 async def activate():
     form = await request.form
     try:
-        device = await _device_from_form(form)
         pool = await get_pool()
         name = form.get("pattern", "")
-        await store.set_active(pool, device, name)  # checks the pattern exists
-        await manager().activate(device, await store.get_pattern(pool, name))
+        lights = manager()
+        if form.get("device") == "all":
+            if not lights.devices:
+                raise store.PatternError("no lights are set up: set WLED_HOST or GOVEE_HOST")
+            for device in lights.devices:
+                await store.set_active(pool, device, name)  # checks the pattern exists
+            await lights.activate_all(await store.get_pattern(pool, name))
+        else:
+            device = await _device_from_form(form)
+            await store.set_active(pool, device, name)  # checks the pattern exists
+            await lights.activate(device, await store.get_pattern(pool, name))
     except store.PatternError as e:
         return await _page(error=str(e), status=400)
     return _back()
