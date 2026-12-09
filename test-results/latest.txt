@@ -1,5 +1,5 @@
-Test run:   20261209T142026Z
-Commit:     cb0987b (+uncommitted changes)
+Test run:   20261209T142912Z
+Commit:     0f964e3 (+uncommitted changes)
 Image:      app-containers-tests:latest (python:3.11-slim)
 Command:    pytest -v -rA  (in container, no network)
 ----------------------------------------------------------------
@@ -525,7 +525,7 @@ OSError: connection refused
 _______________ test_monitor_reports_answering_and_not_answering _______________
 ------------------------------ Captured log call -------------------------------
 WARNING  xmaslights.manager:manager.py:198 xmaslights: govee isn't answering (LAN Control off?)
--------------- generated xml file: /results/20261209T142026Z.xml ---------------
+-------------- generated xml file: /results/20261209T142912Z.xml ---------------
 =========================== short test summary info ============================
 PASSED tests/backup/test_offsite_backup.py::test_script_syntax
 PASSED tests/backup/test_offsite_backup.py::test_backs_up_critical_data_and_skips_noise
@@ -945,5 +945,5 @@ PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[
 PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[True-None-Answering on the LAN]
 PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[None-address already in use-Status check unavailable: address already in use]
 PASSED tests/quart_app/test_xmaslights_sync.py::test_colour_cycle_starter_is_valid
-============================= 418 passed in 6.70s ==============================
+============================= 418 passed in 8.15s ==============================
 RESULT: PASSED

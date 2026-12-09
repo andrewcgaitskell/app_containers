@@ -58,8 +58,9 @@ class GoveeSender:
     sendto(bytes), e.g. an asyncio datagram transport connected to it.
 
     The sender remembers what it last sent to each bulb and only sends
-    bulbs that differ, one ptReal message per colour (or several colours
-    in one message with combine=True, untested on this string). When every
+    bulbs that differ, one ptReal message per colour. combine=True puts
+    several colours in one message; on this H702A that left stray bulbs
+    lit (govee_proof.py --step bounce --combine), so leave it off. When every
     bulb is the same (non-black) colour, one documented colorwc message is
     sent instead.
 

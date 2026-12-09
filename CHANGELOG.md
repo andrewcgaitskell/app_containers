@@ -225,7 +225,8 @@ History before November 2026 is in `git log`.
   frames, longest-waiting bulbs first, so every bulb gets its turn (a
   15-colour frame takes about 0.75 s to reach every bulb). With
   `combine=True` up to 12 colours share one message (other Govee lights
-  took 18 and dropped 24; untested on this string).
+  took 18 and dropped 24), but on this H702A the combined bounce test
+  left stray bulbs lit, so `combine` stays off.
 - Govee string sometimes ignored Blackout (and could miss any change):
   the sender only sends changed bulbs and the device never acknowledges,
   so one lost message was never repeated, and a new pattern's first frame
