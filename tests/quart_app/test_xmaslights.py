@@ -109,19 +109,6 @@ def test_govee_rejects_bulbs_out_of_range(index):
         govee.build_govee_packet([index], (0, 0, 0))
 
 
-def test_changed_groups_first_frame_groups_every_bulb_by_colour():
-    frame = bytes([255, 0, 0, 0, 0, 0, 255, 0, 0])
-
-    assert govee.changed_groups(None, frame, 3) == [((0, 0, 0), [1]), ((255, 0, 0), [0, 2])]
-
-
-def test_changed_groups_only_lists_changed_bulbs():
-    before = bytes([255, 0, 0, 0, 0, 0, 255, 0, 0])
-    after = bytes([255, 0, 0, 0, 0, 255, 0, 0, 255])
-
-    assert govee.changed_groups(before, after, 3) == [((0, 0, 255), [1, 2])]
-
-
 def test_govee_sender_turns_on_then_sends_one_message_per_colour():
     transport = FakeTransport()
     sender = govee.GoveeSender(transport, 3)
@@ -183,13 +170,69 @@ def test_govee_show_returns_hold_off_for_the_messages_sent():
     assert sender.show(bytes([0, 0, 0, 255, 0, 0, 255, 0, 0])) == pytest.approx(0.1)
 
 
-def test_govee_rainbow_frame_holds_off_most_of_a_second():
-    sender = govee.GoveeSender(FakeTransport(), 15, max_msgs_per_sec=20)
+def test_govee_rainbow_frame_is_capped_at_the_burst_limit():
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 15, max_msgs_per_sec=20)
     sender.show(bytes(45))
+    transport.sent.clear()
 
     hold = sender.show(patterns.rainbow(0, 15, {}))
 
-    assert hold == pytest.approx(15 / 20)
+    assert len(transport.sent) == 2  # not 15 in one burst
+    assert hold == pytest.approx(2 / 20)
+
+
+def test_govee_pending_bulbs_go_in_later_frames_longest_waiting_first():
+    """A frame with more colours than the burst limit: the bulbs left out
+    go first next time, so reds and yellows aren't always the ones lost."""
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 15, max_burst=2, clock=clock)
+    frame = patterns.rainbow(0, 15, {})  # 15 different colours
+    seen = []
+
+    for _ in range(8):
+        clock.now += 0.1
+        transport.sent.clear()
+        sender.show(frame)
+        sent = [p for m in transport.sent if json.loads(m)["msg"]["cmd"] == "ptReal"
+                for p in ptreal_packets(m)]
+        seen.append({bulb for p in sent for bulb in range(15)
+                     if (p[12] | p[13] << 8) >> bulb & 1})
+
+    assert all(len(bulbs) <= 2 for bulbs in seen)
+    assert set().union(*seen) == set(range(15))  # every bulb got its turn
+    assert len(set().union(*seen[:7])) == 14  # 7 frames x 2: no bulb sent twice yet
+    assert sender.state == [tuple(frame[3 * i:3 * i + 3]) for i in range(15)]
+
+
+def test_govee_burst_limit_is_respected_by_resends():
+    clock = FakeClock()
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 15, clock=clock)
+    frame = patterns.rainbow(0, 15, {})
+    for _ in range(10):
+        clock.now += 0.1
+        sender.show(frame)
+    transport.sent.clear()
+
+    clock.now += 2.5  # resend due
+    sender.show(frame)
+
+    assert len(transport.sent) == 2
+
+
+def test_govee_combine_packs_up_to_12_colours_in_one_message():
+    transport = FakeTransport()
+    sender = govee.GoveeSender(transport, 15, combine=True)
+    sender.show(bytes(45))
+    transport.sent.clear()
+
+    sender.show(patterns.rainbow(0, 15, {}))
+    sender.show(patterns.rainbow(0, 15, {}))
+
+    first, second = (len(ptreal_packets(m)) for m in transport.sent)
+    assert (first, second) == (12, 3)
 
 
 def test_govee_message_limit_zero_means_no_hold_off():

@@ -1,5 +1,5 @@
-Test run:   20261209T140705Z
-Commit:     bbebd43 (+uncommitted changes)
+Test run:   20261209T142026Z
+Commit:     cb0987b (+uncommitted changes)
 Image:      app-containers-tests:latest (python:3.11-slim)
 Command:    pytest -v -rA  (in container, no network)
 ----------------------------------------------------------------
@@ -12,7 +12,7 @@ configfile: pytest.ini
 testpaths: tests
 plugins: asyncio-1.5.0
 asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
-collecting ... collected 417 items
+collecting ... collected 418 items
 
 tests/backup/test_offsite_backup.py::test_script_syntax PASSED           [  0%]
 tests/backup/test_offsite_backup.py::test_backs_up_critical_data_and_skips_noise PASSED [  0%]
@@ -84,7 +84,7 @@ tests/postgres/test_backup_app.py::test_backup_dir_defaults_to_backups PASSED [ 
 tests/postgres/test_backup_app.py::test_cleanup_deletes_only_old_dump_files PASSED [ 16%]
 tests/postgres/test_backup_app.py::test_cleanup_boundary_is_exactly_keep_days PASSED [ 16%]
 tests/postgres/test_backup_app.py::test_cleanup_always_keeps_newest_of_each_type PASSED [ 16%]
-tests/postgres/test_backup_app.py::test_cleanup_uses_keep_days_setting PASSED [ 17%]
+tests/postgres/test_backup_app.py::test_cleanup_uses_keep_days_setting PASSED [ 16%]
 tests/postgres/test_backup_app.py::test_cleanup_missing_dir_returns_empty PASSED [ 17%]
 tests/postgres/test_backup_app.py::test_cleanup_delete_error_is_logged_not_raised PASSED [ 17%]
 tests/postgres/test_backup_app.py::test_backup_route_runs_cleanup[/trigger_data_dump] PASSED [ 17%]
@@ -109,7 +109,7 @@ tests/quart_app/test_api.py::test_zigbee_history_ignores_target_query PASSED [ 2
 tests/quart_app/test_api.py::test_shelly_history_queries_device_topic PASSED [ 22%]
 tests/quart_app/test_api.py::test_history_no_data PASSED                 [ 22%]
 tests/quart_app/test_api.py::test_history_hours_is_clamped[-24] PASSED   [ 22%]
-tests/quart_app/test_api.py::test_history_hours_is_clamped[?hours=0-1] PASSED [ 23%]
+tests/quart_app/test_api.py::test_history_hours_is_clamped[?hours=0-1] PASSED [ 22%]
 tests/quart_app/test_api.py::test_history_hours_is_clamped[?hours=9999-720] PASSED [ 23%]
 tests/quart_app/test_api.py::test_history_hours_is_clamped[?hours=abc-24] PASSED [ 23%]
 tests/quart_app/test_api.py::test_history_points_is_clamped[-300] PASSED [ 23%]
@@ -130,11 +130,11 @@ tests/quart_app/test_api.py::test_old_home_assistant_light_routes_are_gone[POST-
 tests/quart_app/test_api.py::test_old_home_assistant_light_routes_are_gone[GET-/api/light/light.kitchen/get_state] PASSED [ 27%]
 tests/quart_app/test_api.py::test_old_home_assistant_light_routes_are_gone[GET-/ui/light/light.kitchen] PASSED [ 27%]
 tests/quart_app/test_api.py::test_thin_leaves_short_series_alone PASSED  [ 27%]
-tests/quart_app/test_api.py::test_thin_keeps_first_and_last PASSED       [ 28%]
+tests/quart_app/test_api.py::test_thin_keeps_first_and_last PASSED       [ 27%]
 tests/quart_app/test_api.py::test_api_points_constants PASSED            [ 28%]
 tests/quart_app/test_home.py::test_home_lists_temperature_devices_with_chart_links PASSED [ 28%]
 tests/quart_app/test_home.py::test_home_query_skips_device_temperature_and_guards_scalars PASSED [ 28%]
-tests/quart_app/test_home.py::test_home_page_renders PASSED              [ 29%]
+tests/quart_app/test_home.py::test_home_page_renders PASSED              [ 28%]
 tests/quart_app/test_home.py::test_home_page_renders_empty PASSED        [ 29%]
 tests/quart_app/test_home.py::test_charts_are_open_to_lan_clients[/] PASSED [ 29%]
 tests/quart_app/test_home.py::test_charts_are_open_to_lan_clients[/temperature/zigbee/Probe] PASSED [ 29%]
@@ -155,11 +155,11 @@ tests/quart_app/test_plots.py::test_extract_temperature[not json-None] PASSED [ 
 tests/quart_app/test_plots.py::test_extract_temperature[payload6-None] PASSED [ 33%]
 tests/quart_app/test_plots.py::test_extract_temperature[None-None] PASSED [ 33%]
 tests/quart_app/test_plots.py::test_temperature_queries_device_topic_and_builds_points PASSED [ 33%]
-tests/quart_app/test_plots.py::test_temperature_hours_is_clamped[-24] PASSED [ 34%]
+tests/quart_app/test_plots.py::test_temperature_hours_is_clamped[-24] PASSED [ 33%]
 tests/quart_app/test_plots.py::test_temperature_hours_is_clamped[?hours=0-1] PASSED [ 34%]
 tests/quart_app/test_plots.py::test_temperature_hours_is_clamped[?hours=9999-720] PASSED [ 34%]
 tests/quart_app/test_plots.py::test_temperature_hours_is_clamped[?hours=abc-24] PASSED [ 34%]
-tests/quart_app/test_plots.py::test_temperature_thins_long_series_and_keeps_last_point PASSED [ 35%]
+tests/quart_app/test_plots.py::test_temperature_thins_long_series_and_keeps_last_point PASSED [ 34%]
 tests/quart_app/test_plots.py::test_temperature_page_renders PASSED      [ 35%]
 tests/quart_app/test_plots.py::test_temperature_page_renders_empty PASSED [ 35%]
 tests/quart_app/test_plots.py::test_zigbee_temperature_queries_z2m_topic PASSED [ 35%]
@@ -176,29 +176,30 @@ tests/quart_app/test_plots.py::test_get_pool_creates_once_and_caches[blueprints.
 tests/quart_app/test_plots.py::test_get_pool_creates_once_and_caches[blueprints.presence_plot] PASSED [ 38%]
 tests/quart_app/test_xmaslights.py::test_ddp_header_for_200_pixels PASSED [ 38%]
 tests/quart_app/test_xmaslights.py::test_ddp_splits_long_frames_with_push_only_on_last PASSED [ 38%]
-tests/quart_app/test_xmaslights.py::test_ddp_rejects_partial_pixels PASSED [ 39%]
+tests/quart_app/test_xmaslights.py::test_ddp_rejects_partial_pixels PASSED [ 38%]
 tests/quart_app/test_xmaslights.py::test_ddp_sequence_runs_1_to_15_and_wraps PASSED [ 39%]
 tests/quart_app/test_xmaslights.py::test_ddp_stop_blacks_out_every_pixel PASSED [ 39%]
 tests/quart_app/test_xmaslights.py::test_ddp_stop_without_blackout_sends_nothing PASSED [ 39%]
-tests/quart_app/test_xmaslights.py::test_govee_packet_matches_stage_0b_bytes PASSED [ 40%]
+tests/quart_app/test_xmaslights.py::test_govee_packet_matches_stage_0b_bytes PASSED [ 39%]
 tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs0-01 00] PASSED [ 40%]
 tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs1-80 00] PASSED [ 40%]
 tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs2-00 01] PASSED [ 40%]
-tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs3-ff 7f] PASSED [ 41%]
+tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs3-ff 7f] PASSED [ 40%]
 tests/quart_app/test_xmaslights.py::test_govee_bulb_mask[bulbs4-01 40] PASSED [ 41%]
 tests/quart_app/test_xmaslights.py::test_govee_checksum_is_xor_of_first_19_bytes[bulbs0] PASSED [ 41%]
 tests/quart_app/test_xmaslights.py::test_govee_checksum_is_xor_of_first_19_bytes[bulbs1] PASSED [ 41%]
 tests/quart_app/test_xmaslights.py::test_govee_checksum_is_xor_of_first_19_bytes[bulbs2] PASSED [ 41%]
 tests/quart_app/test_xmaslights.py::test_govee_rejects_bulbs_out_of_range[-1] PASSED [ 42%]
 tests/quart_app/test_xmaslights.py::test_govee_rejects_bulbs_out_of_range[16] PASSED [ 42%]
-tests/quart_app/test_xmaslights.py::test_changed_groups_first_frame_groups_every_bulb_by_colour PASSED [ 42%]
-tests/quart_app/test_xmaslights.py::test_changed_groups_only_lists_changed_bulbs PASSED [ 42%]
-tests/quart_app/test_xmaslights.py::test_govee_sender_turns_on_then_sends_one_message_per_colour PASSED [ 43%]
-tests/quart_app/test_xmaslights.py::test_govee_sender_skips_unchanged_frames PASSED [ 43%]
+tests/quart_app/test_xmaslights.py::test_govee_sender_turns_on_then_sends_one_message_per_colour PASSED [ 42%]
+tests/quart_app/test_xmaslights.py::test_govee_sender_skips_unchanged_frames PASSED [ 42%]
 tests/quart_app/test_xmaslights.py::test_govee_sender_combine_sends_one_message PASSED [ 43%]
 tests/quart_app/test_xmaslights.py::test_govee_stop_blacks_out_all_bulbs_and_turns_on_again_next_time PASSED [ 43%]
-tests/quart_app/test_xmaslights.py::test_govee_show_returns_hold_off_for_the_messages_sent PASSED [ 44%]
-tests/quart_app/test_xmaslights.py::test_govee_rainbow_frame_holds_off_most_of_a_second PASSED [ 44%]
+tests/quart_app/test_xmaslights.py::test_govee_show_returns_hold_off_for_the_messages_sent PASSED [ 43%]
+tests/quart_app/test_xmaslights.py::test_govee_rainbow_frame_is_capped_at_the_burst_limit PASSED [ 43%]
+tests/quart_app/test_xmaslights.py::test_govee_pending_bulbs_go_in_later_frames_longest_waiting_first PASSED [ 44%]
+tests/quart_app/test_xmaslights.py::test_govee_burst_limit_is_respected_by_resends PASSED [ 44%]
+tests/quart_app/test_xmaslights.py::test_govee_combine_packs_up_to_12_colours_in_one_message PASSED [ 44%]
 tests/quart_app/test_xmaslights.py::test_govee_message_limit_zero_means_no_hold_off PASSED [ 44%]
 tests/quart_app/test_xmaslights.py::test_ddp_show_never_holds_off PASSED [ 44%]
 tests/quart_app/test_xmaslights.py::test_govee_resends_the_whole_frame_every_2_seconds PASSED [ 45%]
@@ -213,15 +214,15 @@ tests/quart_app/test_xmaslights.py::test_uniform_colour[\x05\x06\x07\x05\x06\x07
 tests/quart_app/test_xmaslights.py::test_uniform_colour[\x05\x06\x07\x05\x06\x07\x05\x06\x07\t\t\t-3-expected2] PASSED [ 47%]
 tests/quart_app/test_xmaslights.py::test_govee_sender_rejects_too_many_bulbs PASSED [ 47%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-chase] PASSED [ 47%]
-tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-rainbow] PASSED [ 47%]
+tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-rainbow] PASSED [ 48%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-rise] PASSED [ 48%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-ruler] PASSED [ 48%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-solid] PASSED [ 48%]
-tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-sweep] PASSED [ 48%]
+tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-sweep] PASSED [ 49%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[1-twinkle] PASSED [ 49%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-chase] PASSED [ 49%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-rainbow] PASSED [ 49%]
-tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-rise] PASSED [ 49%]
+tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-rise] PASSED [ 50%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-ruler] PASSED [ 50%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-solid] PASSED [ 50%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[15-sweep] PASSED [ 50%]
@@ -234,15 +235,15 @@ tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[2
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[200-sweep] PASSED [ 52%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_gives_3_bytes_per_pixel[200-twinkle] PASSED [ 52%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[chase] PASSED [ 52%]
-tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[rainbow] PASSED [ 52%]
+tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[rainbow] PASSED [ 53%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[rise] PASSED [ 53%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[ruler] PASSED [ 53%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[solid] PASSED [ 53%]
-tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[sweep] PASSED [ 53%]
+tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[sweep] PASSED [ 54%]
 tests/quart_app/test_xmaslights.py::test_every_pattern_is_repeatable[twinkle] PASSED [ 54%]
 tests/quart_app/test_xmaslights.py::test_solid PASSED                    [ 54%]
 tests/quart_app/test_xmaslights.py::test_bad_params_fall_back_to_defaults_and_colours_are_clamped PASSED [ 54%]
-tests/quart_app/test_xmaslights.py::test_chase_head_moves_at_speed_with_fading_tail PASSED [ 54%]
+tests/quart_app/test_xmaslights.py::test_chase_head_moves_at_speed_with_fading_tail PASSED [ 55%]
 tests/quart_app/test_xmaslights.py::test_chase_wraps_round_the_chain PASSED [ 55%]
 tests/quart_app/test_xmaslights.py::test_rainbow_starts_red_and_spreads_hues PASSED [ 55%]
 tests/quart_app/test_xmaslights.py::test_twinkle_density_zero_is_all_background PASSED [ 55%]
@@ -259,15 +260,15 @@ tests/quart_app/test_xmaslights.py::test_govee_message_limit_is_read[lots-20] PA
 tests/quart_app/test_xmaslights.py::test_govee_message_limit_is_read[-1-20] PASSED [ 58%]
 tests/quart_app/test_xmaslights.py::test_play_sends_frames_until_stopped_then_blacks_out PASSED [ 58%]
 tests/quart_app/test_xmaslights.py::test_play_passes_elapsed_time_from_the_clock PASSED [ 58%]
-tests/quart_app/test_xmaslights.py::test_play_waits_for_the_longer_of_frame_interval_and_hold_off[0-0.1] PASSED [ 58%]
+tests/quart_app/test_xmaslights.py::test_play_waits_for_the_longer_of_frame_interval_and_hold_off[0-0.1] PASSED [ 59%]
 tests/quart_app/test_xmaslights.py::test_play_waits_for_the_longer_of_frame_interval_and_hold_off[0.05-0.1] PASSED [ 59%]
 tests/quart_app/test_xmaslights.py::test_play_waits_for_the_longer_of_frame_interval_and_hold_off[0.75-0.75] PASSED [ 59%]
 tests/quart_app/test_xmaslights.py::test_play_waits_for_the_senders_ready_at_before_the_first_frame PASSED [ 59%]
-tests/quart_app/test_xmaslights.py::test_play_sends_nothing_if_stopped_while_waiting_for_ready_at PASSED [ 59%]
+tests/quart_app/test_xmaslights.py::test_play_sends_nothing_if_stopped_while_waiting_for_ready_at PASSED [ 60%]
 tests/quart_app/test_xmaslights.py::test_play_stops_sender_when_cancelled PASSED [ 60%]
 tests/quart_app/test_xmaslights.py::test_open_sender_connects_to_the_device[ddp-DdpSender] PASSED [ 60%]
 tests/quart_app/test_xmaslights.py::test_open_sender_connects_to_the_device[govee-GoveeSender] PASSED [ 60%]
-tests/quart_app/test_xmaslights_app.py::test_start_opens_devices_but_plays_nothing PASSED [ 60%]
+tests/quart_app/test_xmaslights_app.py::test_start_opens_devices_but_plays_nothing PASSED [ 61%]
 tests/quart_app/test_xmaslights_app.py::test_start_resumes_blackout PASSED [ 61%]
 tests/quart_app/test_xmaslights_app.py::test_start_resumes_the_active_pattern PASSED [ 61%]
 tests/quart_app/test_xmaslights_app.py::test_start_survives_a_broken_database PASSED [ 61%]
@@ -284,11 +285,11 @@ tests/quart_app/test_xmaslights_app.py::test_activate_from_the_lan PASSED [ 64%]
 tests/quart_app/test_xmaslights_app.py::test_activate_keeps_streaming_after_the_request PASSED [ 64%]
 tests/quart_app/test_xmaslights_app.py::test_activate_errors_show_on_the_page[form0-no pattern called] PASSED [ 64%]
 tests/quart_app/test_xmaslights_app.py::test_activate_errors_show_on_the_page[form1-set GOVEE_HOST] PASSED [ 64%]
-tests/quart_app/test_xmaslights_app.py::test_activate_errors_show_on_the_page[form2-device must be one of] PASSED [ 64%]
+tests/quart_app/test_xmaslights_app.py::test_activate_errors_show_on_the_page[form2-device must be one of] PASSED [ 65%]
 tests/quart_app/test_xmaslights_app.py::test_activate_errors_show_on_the_page[form3-device must be one of] PASSED [ 65%]
 tests/quart_app/test_xmaslights_app.py::test_stop_clears_the_active_pattern_without_blackout PASSED [ 65%]
 tests/quart_app/test_xmaslights_app.py::test_blackout_plays_the_built_in_pattern_and_is_saved PASSED [ 65%]
-tests/quart_app/test_xmaslights_app.py::test_blackout_cannot_be_saved_or_deleted[/xmaslights/api/patterns-form0] PASSED [ 65%]
+tests/quart_app/test_xmaslights_app.py::test_blackout_cannot_be_saved_or_deleted[/xmaslights/api/patterns-form0] PASSED [ 66%]
 tests/quart_app/test_xmaslights_app.py::test_blackout_cannot_be_saved_or_deleted[/xmaslights/api/patterns/blackout/delete-form1] PASSED [ 66%]
 tests/quart_app/test_xmaslights_app.py::test_save_new_pattern PASSED     [ 66%]
 tests/quart_app/test_xmaslights_app.py::test_save_errors_show_on_the_page[{not json-valid JSON] PASSED [ 66%]
@@ -309,11 +310,11 @@ tests/quart_app/test_xmaslights_app.py::test_startup_seeds_then_resumes PASSED [
 tests/quart_app/test_xmaslights_app.py::test_startup_without_database_still_opens_devices PASSED [ 70%]
 tests/quart_app/test_xmaslights_app.py::test_page_module_uses_the_shared_device_list PASSED [ 70%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_fills_defaults_and_wraps_angles PASSED [ 70%]
-tests/quart_app/test_xmaslights_layout.py::test_validate_allows_empty_runs PASSED [ 70%]
+tests/quart_app/test_xmaslights_layout.py::test_validate_allows_empty_runs PASSED [ 71%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[None-runs] PASSED [ 71%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad1-runs] PASSED [ 71%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad2-run 1 must be] PASSED [ 71%]
-tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad3-pixels] PASSED [ 71%]
+tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad3-pixels] PASSED [ 72%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad4-pixels] PASSED [ 72%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad5-pixels] PASSED [ 72%]
 tests/quart_app/test_xmaslights_layout.py::test_validate_rejects[bad6-up] PASSED [ 72%]
@@ -334,7 +335,7 @@ tests/quart_app/test_xmaslights_layout.py::test_unplaced_pixels_show_background[
 tests/quart_app/test_xmaslights_layout.py::test_ruler_counts_from_one PASSED [ 76%]
 tests/quart_app/test_xmaslights_layout.py::test_ruler_runs_marks_each_run_bottom_green_top_red PASSED [ 76%]
 tests/quart_app/test_xmaslights_layout.py::test_rainbow_by_height_matches_pixels_at_the_same_height PASSED [ 76%]
-tests/quart_app/test_xmaslights_layout.py::test_rainbow_by_chain_ignores_the_layout PASSED [ 76%]
+tests/quart_app/test_xmaslights_layout.py::test_rainbow_by_chain_ignores_the_layout PASSED [ 77%]
 tests/quart_app/test_xmaslights_layout.py::test_render_passes_positions PASSED [ 77%]
 tests/quart_app/test_xmaslights_layout.py::test_layout_round_trip_and_clear PASSED [ 77%]
 tests/quart_app/test_xmaslights_layout.py::test_save_layout_rejects[tree-bad0] PASSED [ 77%]
@@ -359,7 +360,7 @@ tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition1] PAS
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition2] PASSED [ 82%]
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition3] PASSED [ 82%]
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition4] PASSED [ 82%]
-tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition5] PASSED [ 82%]
+tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition5] PASSED [ 83%]
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition6] PASSED [ 83%]
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition7] PASSED [ 83%]
 tests/quart_app/test_xmaslights_store.py::test_validate_rejects[definition8] PASSED [ 83%]
@@ -524,7 +525,7 @@ OSError: connection refused
 _______________ test_monitor_reports_answering_and_not_answering _______________
 ------------------------------ Captured log call -------------------------------
 WARNING  xmaslights.manager:manager.py:198 xmaslights: govee isn't answering (LAN Control off?)
--------------- generated xml file: /results/20261209T140705Z.xml ---------------
+-------------- generated xml file: /results/20261209T142026Z.xml ---------------
 =========================== short test summary info ============================
 PASSED tests/backup/test_offsite_backup.py::test_script_syntax
 PASSED tests/backup/test_offsite_backup.py::test_backs_up_critical_data_and_skips_noise
@@ -703,14 +704,15 @@ PASSED tests/quart_app/test_xmaslights.py::test_govee_checksum_is_xor_of_first_1
 PASSED tests/quart_app/test_xmaslights.py::test_govee_checksum_is_xor_of_first_19_bytes[bulbs2]
 PASSED tests/quart_app/test_xmaslights.py::test_govee_rejects_bulbs_out_of_range[-1]
 PASSED tests/quart_app/test_xmaslights.py::test_govee_rejects_bulbs_out_of_range[16]
-PASSED tests/quart_app/test_xmaslights.py::test_changed_groups_first_frame_groups_every_bulb_by_colour
-PASSED tests/quart_app/test_xmaslights.py::test_changed_groups_only_lists_changed_bulbs
 PASSED tests/quart_app/test_xmaslights.py::test_govee_sender_turns_on_then_sends_one_message_per_colour
 PASSED tests/quart_app/test_xmaslights.py::test_govee_sender_skips_unchanged_frames
 PASSED tests/quart_app/test_xmaslights.py::test_govee_sender_combine_sends_one_message
 PASSED tests/quart_app/test_xmaslights.py::test_govee_stop_blacks_out_all_bulbs_and_turns_on_again_next_time
 PASSED tests/quart_app/test_xmaslights.py::test_govee_show_returns_hold_off_for_the_messages_sent
-PASSED tests/quart_app/test_xmaslights.py::test_govee_rainbow_frame_holds_off_most_of_a_second
+PASSED tests/quart_app/test_xmaslights.py::test_govee_rainbow_frame_is_capped_at_the_burst_limit
+PASSED tests/quart_app/test_xmaslights.py::test_govee_pending_bulbs_go_in_later_frames_longest_waiting_first
+PASSED tests/quart_app/test_xmaslights.py::test_govee_burst_limit_is_respected_by_resends
+PASSED tests/quart_app/test_xmaslights.py::test_govee_combine_packs_up_to_12_colours_in_one_message
 PASSED tests/quart_app/test_xmaslights.py::test_govee_message_limit_zero_means_no_hold_off
 PASSED tests/quart_app/test_xmaslights.py::test_ddp_show_never_holds_off
 PASSED tests/quart_app/test_xmaslights.py::test_govee_resends_the_whole_frame_every_2_seconds
@@ -943,5 +945,5 @@ PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[
 PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[True-None-Answering on the LAN]
 PASSED tests/quart_app/test_xmaslights_sync.py::test_page_shows_the_govee_check[None-address already in use-Status check unavailable: address already in use]
 PASSED tests/quart_app/test_xmaslights_sync.py::test_colour_cycle_starter_is_valid
-============================= 417 passed in 6.71s ==============================
+============================= 418 passed in 6.70s ==============================
 RESULT: PASSED

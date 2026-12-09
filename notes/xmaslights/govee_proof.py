@@ -25,6 +25,10 @@ Steps (default: whole, order, bounce):
           the whole string with the documented colorwc; the whole
           string with ptReal (every bulb the same colour, so it's easy
           to compare); then one colour per bulb with ptReal, held 20 s.
+  compare (only on request) for each palette colour (or just --colour
+          R,G,B): A = whole string with colorwc for 3 s, then B = the
+          same colour with ptReal for 3 s, twice. Note for each colour
+          whether B matches A, and if not what it looks like instead.
 The run ends with every bulb set to off (ptReal black). Use the Govee app
 or `--step whole` to bring the string back.
 
@@ -210,14 +214,42 @@ def step_palette(govee, n):
         time.sleep(20)
 
 
+def step_compare(govee, n, colours):
+    govee.send(message("turn", {"value": 1}))
+    for name, (r, g, b) in colours:
+        for round_ in (1, 2):
+            print(f"{name} {r},{g},{b}  A colorwc (3 s)")
+            govee.send(message("colorwc", {"color": {"r": r, "g": g, "b": b}, "colorTemInKelvin": 0}))
+            if not govee.dry_run:
+                time.sleep(3)
+            print(f"{name} {r},{g},{b}  B ptReal  (3 s)")
+            govee.set_bulbs([(range(1, n + 1), (r, g, b))])
+            if govee.dry_run:
+                break
+            time.sleep(3)
+
+
+def parse_colour(text):
+    try:
+        r, g, b = (int(part) for part in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("colour must be R,G,B, e.g. 0,255,160") from None
+    if not all(0 <= c <= 255 for c in (r, g, b)):
+        raise argparse.ArgumentTypeError("each value must be 0-255")
+    return (r, g, b)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("host", help="Govee string IP address")
     parser.add_argument("--bulbs", type=int, default=15)
     parser.add_argument("--step",
-                        choices=["default", "status", "whole", "order", "bounce", "palette"],
+                        choices=["default", "status", "whole", "order", "bounce", "palette",
+                                 "compare"],
                         default="default")
     parser.add_argument("--passes", type=int, default=2, help="bounce passes per delay")
+    parser.add_argument("--colour", type=parse_colour, action="append",
+                        help="R,G,B to compare (repeatable; default: the palette)")
     parser.add_argument("--combine", action="store_true",
                         help="send each step's packets in one ptReal message")
     parser.add_argument("--dry-run", action="store_true",
@@ -239,6 +271,9 @@ def main():
                 step_bounce(govee, n, args.passes)
             elif step == "palette":
                 step_palette(govee, n)
+            elif step == "compare":
+                colours = [(f"colour {i + 1}", c) for i, c in enumerate(args.colour or [])]
+                step_compare(govee, n, colours or PALETTE)
     except KeyboardInterrupt:
         print()
     finally:

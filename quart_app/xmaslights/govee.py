@@ -44,17 +44,6 @@ def pt_real(packets) -> bytes:
     return message("ptReal", {"command": [base64.b64encode(p).decode() for p in packets]})
 
 
-def changed_groups(previous, frame: bytes, bulb_count: int) -> list:
-    """Bulbs whose colour changed since `previous` (None: all of them),
-    grouped by new colour: [((r, g, b), [index, ...]), ...], sorted."""
-    groups = {}
-    for index in range(bulb_count):
-        rgb = tuple(frame[3 * index:3 * index + 3])
-        if previous is None or tuple(previous[3 * index:3 * index + 3]) != rgb:
-            groups.setdefault(rgb, []).append(index)
-    return sorted(groups.items())
-
-
 def uniform_colour(frame: bytes, bulb_count: int):
     """The one colour every bulb has in this frame, or None if they differ."""
     first = tuple(frame[0:3])
@@ -68,27 +57,29 @@ class GoveeSender:
     """Sends frames to the Govee string. `transport` is anything with
     sendto(bytes), e.g. an asyncio datagram transport connected to it.
 
-    Only changed bulbs are sent, one ptReal message per colour, or all in
-    one message with combine=True (untested on the device so far). When
-    every bulb is the same (non-black) colour, one documented colorwc
-    message is sent instead: on this string it renders mixed colours like
-    turquoise and purple correctly, which ptReal didn't seem to.
+    The sender remembers what it last sent to each bulb and only sends
+    bulbs that differ, one ptReal message per colour (or several colours
+    in one message with combine=True, untested on this string). When every
+    bulb is the same (non-black) colour, one documented colorwc message is
+    sent instead.
 
-    The string copes with about max_msgs_per_sec messages a second, so
-    show() returns how long to wait before the next frame: messages sent /
-    max_msgs_per_sec. A chase (2 messages) keeps 10 fps; a rainbow (up to
-    15 colours) slows to 1-2 fps. 0 means no limit. ready_at is when the
-    next message may go, so a new pattern doesn't start inside the last
-    frame's hold-off.
+    The string drops messages sent in a burst: a 15-colour rainbow frame
+    sent at once showed only its first few colours. So at most max_burst
+    messages go per frame; bulbs that didn't fit stay pending and go in
+    the next frames, the longest-waiting first, so every bulb gets a turn.
+    show() returns how long to wait before the next frame (messages sent /
+    max_msgs_per_sec; 0 means no limit), and ready_at is when the next
+    message may go, so a new pattern doesn't start inside that wait.
 
-    UDP has no acknowledgement, so a lost message would otherwise never be
-    repeated (the next frames are unchanged). Every resend_every seconds
-    the whole frame is sent again, grouped by colour: one message for a
-    blackout. 0 turns that off."""
+    UDP has no acknowledgement, so every resend_every seconds all bulbs
+    are marked unknown and sent again (one message for a blackout). 0
+    turns that off."""
+
+    MAX_PACKETS_PER_MESSAGE = 12  # other Govee lights dropped 24, took 18
 
     def __init__(self, transport, bulb_count: int, combine: bool = False,
                  max_msgs_per_sec: float = 20, resend_every: float = 2.0,
-                 clock=time.monotonic):
+                 max_burst: int = 2, clock=time.monotonic):
         if not 1 <= bulb_count <= MAX_BULBS:
             raise ValueError(f"bulb_count must be 1-{MAX_BULBS}")
         self.transport = transport
@@ -96,8 +87,10 @@ class GoveeSender:
         self.combine = combine
         self.max_msgs_per_sec = max_msgs_per_sec
         self.resend_every = resend_every
+        self.max_burst = max(1, max_burst)
         self.clock = clock
-        self.last = None
+        self.state = None  # per bulb: colour last sent, or None if unknown
+        self.sent_at = [0.0] * bulb_count
         self.full_sent_at = None
         self.ready_at = 0.0
 
@@ -106,48 +99,64 @@ class GoveeSender:
         self.ready_at = now + hold
         return hold
 
+    def _send(self, payload):
+        self.transport.sendto(payload)
+
     def show(self, frame: bytes) -> float:
-        """Send the changes (or everything, when a resend is due); return
-        the seconds to hold off the next frame."""
+        """Send what differs (within the burst limit); return the seconds to
+        hold off the next frame."""
         now = self.clock()
         sent = 0
-        if self.last is None:
-            self.transport.sendto(message("turn", {"value": 1}))
+        if self.state is None:
+            self._send(message("turn", {"value": 1}))
             sent += 1
-        full = self.last is None or (
-            self.resend_every and now - self.full_sent_at >= self.resend_every
-        )
-        if full:
+            self.state = [None] * self.bulb_count
             self.full_sent_at = now
-        groups = changed_groups(None if full else self.last, frame, self.bulb_count)
+        elif self.resend_every and now - self.full_sent_at >= self.resend_every:
+            self.state = [None] * self.bulb_count
+            self.full_sent_at = now
+        target = [tuple(frame[3 * i:3 * i + 3]) for i in range(self.bulb_count)]
+        changed = [i for i in range(self.bulb_count) if self.state[i] != target[i]]
+        if not changed:
+            return self._hold(sent, now)
+
         colour = uniform_colour(frame, self.bulb_count)
-        if groups and colour is not None and colour != (0, 0, 0):
-            # Every bulb the same colour: the documented colorwc renders
-            # mixed colours (turquoise, purple) right; ptReal doesn't seem to.
+        if colour is not None and colour != (0, 0, 0):
+            # Every bulb the same colour: one documented colorwc message.
             r, g, b = colour
-            self.transport.sendto(
-                message("colorwc", {"color": {"r": r, "g": g, "b": b}, "colorTemInKelvin": 0})
-            )
-            sent += 1
-            groups = []
-        packets = [build_govee_packet(bulbs, rgb) for rgb, bulbs in groups]
-        if packets and self.combine:
-            self.transport.sendto(pt_real(packets))
+            self._send(message("colorwc", {"color": {"r": r, "g": g, "b": b},
+                                           "colorTemInKelvin": 0}))
+            self.state = [colour] * self.bulb_count
+            self.sent_at = [now] * self.bulb_count
+            return self._hold(sent + 1, now)
+
+        groups = {}
+        for i in changed:
+            groups.setdefault(target[i], []).append(i)
+        # Longest-waiting bulbs first; colour order only breaks ties.
+        order = sorted(groups.items(), key=lambda g: (min(self.sent_at[i] for i in g[1]), g[0]))
+        if self.combine:
+            batch = order[:self.MAX_PACKETS_PER_MESSAGE]
+            self._send(pt_real([build_govee_packet(bulbs, rgb) for rgb, bulbs in batch]))
             sent += 1
         else:
-            for packet in packets:
-                self.transport.sendto(pt_real([packet]))
+            batch = order[:self.max_burst]
+            for rgb, bulbs in batch:
+                self._send(pt_real([build_govee_packet(bulbs, rgb)]))
                 sent += 1
-        self.last = bytes(frame[:3 * self.bulb_count])
+        for rgb, bulbs in batch:
+            for i in bulbs:
+                self.state[i] = rgb
+                self.sent_at[i] = now
         return self._hold(sent, now)
 
     def stop(self, blackout: bool = True):
         """Set every bulb off (all of them, whatever was sent before)."""
         if blackout:
             black = build_govee_packet(range(self.bulb_count), (0, 0, 0))
-            self.transport.sendto(pt_real([black]))
+            self._send(pt_real([black]))
             self._hold(1, self.clock())
-        self.last = None
+        self.state = None
 
 
 class _ReplyProtocol(asyncio.DatagramProtocol):

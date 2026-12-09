@@ -10,7 +10,9 @@ History before November 2026 is in `git log`.
   (turquoise, cyan, purple, magenta, pink, ...) on the Govee string two
   ways, whole string with the documented `colorwc` and one per bulb with
   `ptReal`, to find out why some colours that render on the tree don't
-  on the Govee string.
+  on the Govee string. `--step compare` alternates the two for each
+  colour (A `colorwc`, B `ptReal`, 3 s each, twice), or for chosen
+  colours with `--colour R,G,B`.
 - Synced lights: devices playing the same pattern share a time origin, so
   the tree and the Govee string show the same point of it at the same
   moment, each at its own frame rate. Playing a pattern that the other
@@ -215,6 +217,15 @@ History before November 2026 is in `git log`.
   `/usr/local/bin/run-app-tests` to pick this up.
 
 ### Fixed
+- Govee rainbow showed only blues and greens: a frame with many colours
+  was sent as one burst of up to 15 messages, the string dropped most of
+  them, and the colours were sorted so that the red-free ones always went
+  first. `GoveeSender` now sends at most 2 messages per frame (as in the
+  bounce test that worked) and keeps the rest pending for the next
+  frames, longest-waiting bulbs first, so every bulb gets its turn (a
+  15-colour frame takes about 0.75 s to reach every bulb). With
+  `combine=True` up to 12 colours share one message (other Govee lights
+  took 18 and dropped 24; untested on this string).
 - Govee string sometimes ignored Blackout (and could miss any change):
   the sender only sends changed bulbs and the device never acknowledges,
   so one lost message was never repeated, and a new pattern's first frame
